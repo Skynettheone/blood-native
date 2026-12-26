@@ -13,11 +13,12 @@ interface Fake {
   opened: string[]
   alerts: any[][]
   views: string[]
+  announced: string[]
   reduceMotion: () => Promise<boolean>
 }
 
 const listeners: Fake['listeners'] = { change: [], appearance: [], keyboard: {}, accessibility: {}, back: [], state: [], url: [] }
-export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], reduceMotion: async () => false }
+export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [], reduceMotion: async () => false }
 const subscribe = (list: Listener[], listener: Listener) => {
   list.push(listener)
   return { remove: () => void list.splice(list.indexOf(listener), 1) }
@@ -41,6 +42,7 @@ export const Appearance = {
 }
 export const Keyboard = { addListener: (name: string, listener: Listener) => subscribe((listeners.keyboard[name] ??= []), listener) }
 export const AccessibilityInfo = {
+  announceForAccessibility: (words: string) => void fake.announced.push(words),
   addEventListener: (name: string, listener: Listener) => subscribe((listeners.accessibility[name] ??= []), listener),
   isReduceMotionEnabled: () => fake.reduceMotion(),
 }

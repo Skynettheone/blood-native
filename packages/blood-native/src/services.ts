@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo'
-import { Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
+import { AccessibilityInfo, Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
 import { Modules, text, type Method, type Module } from './modules'
 import { loadSaved } from './storage'
 
@@ -153,6 +153,11 @@ const builtIn: Record<string, Record<string, Method>> = {
       console.log(line)
     },
   },
+  'blood-native:screen-reader': {
+    announce([words]) {
+      AccessibilityInfo.announceForAccessibility(words)
+    },
+  },
   statusbar: {
     style([style]) {
       const dark = Appearance.getColorScheme() === 'dark'
@@ -192,7 +197,7 @@ export class Services extends Modules {
   constructor() {
     super({
       name: 'this app',
-      builtIn: (module, method) => builtIn[module]?.[method],
+      builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
       find: (module) => events[module] ?? requireOptionalNativeModule<any>(module),
     })
   }

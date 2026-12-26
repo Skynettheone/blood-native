@@ -5,6 +5,8 @@ import { loadSaved } from '../src/storage'
 import { BOX } from './dom'
 import { pictureSources } from './pictures'
 
+const ANNOUNCED_MS = 10_000
+
 let question = 0
 
 const builtIn: Record<string, Method> = {
@@ -28,6 +30,13 @@ const builtIn: Record<string, Method> = {
   },
   'console.log'([line]) {
     console.log(line)
+  },
+  'blood-native:screen-reader.announce'([words]) {
+    const line = document.createElement('p')
+    line.textContent = words
+    const region = Array.from(document.querySelectorAll('dialog[open] .bn-live')).pop() ?? document.getElementById('announced')!
+    region.append(line)
+    setTimeout(() => line.remove(), ANNOUNCED_MS)
   },
   'statusbar.style'([style]) {
     document.getElementById('phone')!.dataset.bar = style
@@ -87,6 +96,10 @@ const builtIn: Record<string, Method> = {
       button.onclick = () => pick(index)
       box.append(button)
     })
+    const live = document.createElement('div')
+    live.className = 'bn-live'
+    live.setAttribute('aria-live', 'polite')
+    box.append(live)
     box.addEventListener('cancel', leave)
     addEventListener('keydown', key, true)
     document.getElementById('app')!.append(box)
