@@ -54,7 +54,7 @@ The same Blood sources are compiled in three ways, and all of them speak the wor
 - On iOS a CocoaPods script phase builds the static library before the app is compiled. On Android a Gradle task does the same before the native libraries are merged.
 - `.blood-native/` in an app holds a copy of the library's Blood sources and a small generated package, `bn_host`, which exports the C functions. `workspace.blood` ties them to `src/`, so `blood check` and editors work.
 
-**Hot reload.** The new module calls `run` again. The host asks the old engine for its state as JSON, starts the new engine, gives it the state and draws. The root view, the screen edges and the keyboard state are kept, so nothing blinks. If the state no longer fits, the app starts fresh. If the code doesn't compile, the phone shows the compiler's message until it does.
+**Hot reload.** The new module calls `run` again. The host asks the old engine for its state as JSON, and for the first visible row of each list and feed with its offset. It starts the new engine, gives it both and draws. The lists then jump back to their rows the way `cmds.scroll_to_row` does, so a finger ends the jump. Android waits until the rows are mounted and shows the top of the list until then. The root view, the screen edges and the keyboard state are kept, so the rest of the screen doesn't blink. If the state no longer fits, the app starts fresh. If the code doesn't compile, the phone shows the compiler's message until it does.
 
 ## What iOS and Android need
 
