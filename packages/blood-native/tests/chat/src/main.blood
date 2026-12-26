@@ -4,6 +4,7 @@ namespace app
 pub struct State {
     even: bool = false
     count: u64 = 20
+    note: str = "\"two\"\nlines"
 }
 
 @derive(Eq)
