@@ -20,11 +20,12 @@ function app(t: TestContext, fail = false, preload: string[] = []) {
     fs.appendFileSync('calls', process.argv.slice(2).join(' '))
     if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
     if (process.env.FAIL_INSTALL) process.exit(1)
-    fs.mkdirSync('node_modules/expo-battery', { recursive: true })
-    fs.writeFileSync('node_modules/expo-battery/index.js', '')
-    fs.writeFileSync('node_modules/expo-battery/package.json', '{}')
+    const pkg = process.argv[3]
+    fs.mkdirSync('node_modules/' + pkg, { recursive: true })
+    fs.writeFileSync('node_modules/' + pkg + '/index.js', '')
+    fs.writeFileSync('node_modules/' + pkg + '/package.json', '{}')
     const app = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-    app.dependencies = { 'expo-battery': '*' }
+    app.dependencies = { ...app.dependencies, [pkg]: '*' }
     fs.writeFileSync('package.json', JSON.stringify(app))
   `)
   const add = (name = 'battery', ...args: string[]) => spawnSync(process.execPath,
@@ -121,3 +122,28 @@ test('a repaired install can supply a new entry point', (t) => {
   assert.equal(result.status, 0, result.stderr)
   assert.ok(existsSync(file))
 })
+
+for (const [key, dependency, module, method, event, field] of [
+  ['network', 'expo-network', 'ExpoNetwork', 'getNetworkStateAsync', 'onNetworkStateChanged', 'isConnected: bool'],
+  ['accelerometer', 'expo-sensors', 'ExponentAccelerometer', 'isAvailableAsync', 'accelerometerDidUpdate', 'z: f64'],
+] as const) {
+  test(key + ' previews, installs once and keeps user edits', (t) => {
+    const { add, file, calls } = app(t)
+    const binding = join(file, '..', key + '.blood')
+    const plan = add(key, '--dry-run')
+    assert.equal(plan.status, 0, plan.stderr)
+    assert.match(plan.stdout, new RegExp(dependency))
+    assert.ok(!existsSync(binding) && !existsSync(calls))
+    const first = add(key)
+    assert.equal(first.status, 0, first.stderr)
+    const source = readFileSync(binding, 'utf8')
+    assert.match(source, /^namespace power/)
+    assert.ok(source.includes(`"${module}", "${method}"`))
+    assert.ok(source.includes(event) && source.includes(field))
+    assert.equal(add(key).status, 0)
+    writeFileSync(binding, 'mine')
+    assert.equal(add(key).status, 1)
+    assert.equal(readFileSync(binding, 'utf8'), 'mine')
+    assert.equal(readFileSync(calls, 'utf8'), 'install ' + dependency)
+  })
+}
