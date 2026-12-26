@@ -5,7 +5,7 @@ import fs, { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSy
 import { syncBuiltinESMExports } from 'node:module'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
@@ -243,6 +243,64 @@ test('an exported page names the sources it was made from', async () => {
   assert.ok(existsSync(join(out, 'app.wasm')))
   assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes(`<html lang="en" data-version="${hash}">`))
   assert.ok(!readFileSync(join(out, 'index.html'), 'utf8').includes('index.js'))
+})
+
+const appWithoutConfig = () => {
+  const root = folder()
+  cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$|app\.json$/.test(path) || /src[/\\].*\.blood$/.test(path) })
+  const edit = (name: unknown, icon?: string) => {
+    const { expo } = JSON.parse(readFileSync(join(repository, 'template/app.json'), 'utf8'))
+    writeFileSync(join(root, 'app.json'), JSON.stringify({ expo: { ...expo, name, icon } }))
+  }
+  return { root, edit }
+}
+
+test('the tab of an exported app has the name and the icon from app.json', async () => {
+  const { root, edit } = appWithoutConfig()
+  const exported = async () => {
+    const out = folder()
+    await exportWeb(openProject(root), out)
+    const [head] = readFileSync(join(out, 'index.html'), 'utf8').split('<style>')
+    return { out, head, icons: readdirSync(out).filter((name) => name.startsWith('icon')) }
+  }
+  assert.ok((await exported()).head.includes('<title>@blood-native/template</title>\n'))
+  edit('Cats & $& <3', './assets/icon.png')
+  const full = await exported()
+  assert.ok(full.head.includes('<title>Cats &amp; $&amp; &lt;3</title>\n<link rel="icon" href="icon.png">\n'))
+  assert.deepEqual(readFileSync(join(full.out, 'icon.png')), readFileSync(join(repository, 'template/assets/icon.png')))
+  edit(7)
+  assert.ok((await exported()).head.includes('<title>@blood-native/template</title>\n'))
+  edit('%ICON% %PICTURES%', './assets/icon.png')
+  const marked = await exported()
+  assert.ok(marked.head.includes('<title>%ICON% %PICTURES%</title>\n<link rel="icon" href="icon.png">\n'))
+  assert.ok(!readFileSync(join(marked.out, 'index.html'), 'utf8').split('<style>')[1].includes('%PICTURES%'))
+  const external = folder()
+  writeFileSync(join(external, 'outside.png'), 'private')
+  fs.symlinkSync(external, join(root, 'linked'), 'junction')
+  for (const icon of ['../' + basename(external) + '/outside.png', 'linked/outside.png', undefined, './assets/gone.png', './assets', './assets/\0.png', './app.json']) {
+    edit('My App', icon)
+    const { head, icons } = await exported()
+    assert.ok(head.includes('<title>My App</title>\n'))
+    assert.ok(!head.includes('rel="icon"'))
+    assert.deepEqual(icons, [])
+  }
+})
+
+test('web gives the tab its name and icon too', async (t) => {
+  const { root, edit } = appWithoutConfig()
+  edit('My App', './assets/icon.png')
+  const free = createServer().listen(0, '127.0.0.1')
+  await once(free, 'listening')
+  const { port } = free.address() as AddressInfo
+  free.close()
+  const child = execFile(process.execPath, [command, 'web', '--project', root, '--port', String(port)])
+  t.after(() => child.kill())
+  await once(child.stdout!, 'data')
+  const page = await (await fetch(`http://127.0.0.1:${port}/`)).text()
+  assert.ok(page.includes('<title>My App</title>\n<link rel="icon" href="icon.png">\n'))
+  const icon = await fetch(`http://127.0.0.1:${port}/icon.png`)
+  assert.equal(icon.headers.get('content-type'), 'image/png')
+  assert.deepEqual(Buffer.from(await icon.arrayBuffer()), readFileSync(join(root, 'assets/icon.png')))
 })
 
 test('test results name the test, the line and what was compared', () => {
