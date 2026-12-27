@@ -70,6 +70,20 @@ test "a field reports text and the state wins" {
     assert t.called("console", "log") == "[\"saved \\\"Ada L\\\"\"]"
 }
 
+test "an answer names the edit it belongs to" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_form, on_form)
+        t.type_text("nav/form/name", "Ada Lovelace")
+        t.type_text("nav/form/name", "Ada Love")
+        assert t.screen.commands.len() == 2
+        assert t.screen.commands[0].ends_with("setTextAndSelection [1,\"Ada L\",-1,-1]")
+        assert t.screen.commands[1].ends_with("setTextAndSelection [2,\"Ada L\",-1,-1]")
+        t.type_text("nav/form/name", "Ada")
+        assert t.screen.commands.len() == 2
+        assert t.prop("nav/form/name", "mostRecentEventCount") == if platform is .Android { "3.0" } else { "0.0" }
+    }
+}
+
 priv fn draw_look(s: Form, mut v: View<FormMsg>) {
     let ink = if v.env.dark { WHITE } else { rgb(0x16090C) }
     v.field("name", s.name, Field { placeholder: "Name" }, Style { color: ink }) { move t => .Typed(move t) }

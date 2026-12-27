@@ -85,6 +85,18 @@ const KEYBOARDS: Record<string, string> = {
   'web-search': 'search',
 }
 
+function correct(field: HTMLInputElement, text: string | null, start: number, end: number): void {
+  const active = document.activeElement === field
+  const { selectionDirection, value: { length } } = field
+  const gaps = [field.selectionStart, field.selectionEnd].map((at) => length - (at ?? length))
+  if (text !== null && text !== field.value) {
+    field.value = text
+    const [from, to] = gaps.map((gap) => Math.max(0, field.value.length - gap))
+    if (active) field.setSelectionRange(from, to, selectionDirection ?? undefined)
+  }
+  if (active && start >= 0) field.setSelectionRange(start, end < 0 ? start : end)
+}
+
 export class DomFabric {
   private send: Send = () => {}
   private animation: Props | null = null
@@ -197,7 +209,7 @@ export class DomFabric {
     if (name === 'focus') setTimeout(() => element.focus({ preventScroll: true }), 0)
     else if (name === 'blur') element.blur()
     else if (name === 'setTextAndSelection') {
-      if (args[0] >= node.family.count && args[1] !== null) element.value = args[1]
+      if (args[0] >= node.family.count) correct(element, args[1], args[2], args[3])
     } else if (name === 'setValue') element.checked = args[0]
     else if (name === 'scrollTo') element.scrollTo({ left: args[0], top: args[1], behavior: args[2] ? 'smooth' : 'instant' })
   }
