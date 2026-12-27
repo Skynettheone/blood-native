@@ -347,6 +347,11 @@ priv fn Test.cancel_covered_press<S: std.Storable, Msg: std.Clone + std.Storable
     let covered_press = t.app.press.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.press.id), id)
     let covered_drag = t.app.grab.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.grab.id), id)
     if !covered_press && !covered_drag { return }
+    // A valid sheet press may also pick up an unmoved drag on an outer container.
+    if covered_drag && !covered_press && t.app.press.live && !t.app.grab.moving {
+        t.app.grab = Grab {}
+        return
+    }
     t.press_problem = "Press cancelled: blocked by sheet ${t.about(sheet.to_u64())}"
     let _ = dbg(t.press_problem.clone())
     for finger in t.fingers { if !t.blocked_fingers.contains(finger) { t.blocked_fingers.push(finger) } }

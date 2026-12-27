@@ -459,3 +459,28 @@ test "a sheet that appears during a press cancels its long press timer" {
         assert t.app.state.outside == 0
     }
 }
+
+priv fn draw_sheet_press_in_drag_container(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.col("outer", Style {}) { v =>
+        v.on_drag { _ => .Outside }
+        draw_sheet_press(s, mut v)
+    }
+}
+
+test "a sheet button remains pressable inside an ancestor drag container" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press_in_drag_container, on_sheet_press)
+        t.press("outer/nav/sheet/inside")
+        assert t.app.press.live
+        assert !t.app.grab.live
+        t.release("outer/nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.app.state.outside == 0
+        assert t.press_problem == ""
+        t.swipe_back("outer/nav/sheet")
+        t.press("outer/nav/home/outside")
+        assert t.app.grab.live
+        t.release("outer/nav/home/outside")
+        assert t.app.state.outside == 1
+    }
+}
