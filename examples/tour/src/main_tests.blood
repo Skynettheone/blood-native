@@ -430,9 +430,9 @@ test "the back arrow points the way the layout runs" {
             t.tap("nav/home/cover/start")
             t.tap("nav/home/page/4")
             let points = if rtl { "M4 12h16M14 6l6 6-6 6" } else { "M20 12H4M10 6l-6 6 6 6" }
-            assert t.prop("nav/page/page/stage/back/line", "d") == points
+            assert t.prop("nav/page/page/back/line", "d") == points
             t.tap("nav/page/page/deeper")
-            assert t.prop("nav/deep2/page/stage/back/line", "d") == points
+            assert t.prop("nav/deep2/page/back/line", "d") == points
         }
     }
 }
