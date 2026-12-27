@@ -177,6 +177,7 @@ priv fn draw_values(s: Form, mut v: View<FormMsg>) {
     v.row("room", Style {}) { v => v.value(Value { now: now - 10, min: -10, max: 50 }) }
     v.row("said", Style {}) { v => v.value(Value { now, text: "$now \"percent\"\né" }) }
     v.row("empty", Style {}) { v => v.value(Value { now: 5, max: 0 }) }
+    v.row("reversed", Style {}) { v => v.value(Value { now: 15, min: 20, max: 10 }) }
     v.row("over", Style {}) { v => v.value(Value { now: 150 }) }
     v.row("under", Style {}) { v => v.value(Value { now: -5 }) }
     v.button("mute", "Mute", .Wifi(true), Style {})
@@ -199,10 +200,12 @@ test "a range begins at zero on iOS, where React Native leaves out the minimum" 
     let ios = Test.open<Form, FormMsg>(Form { open: 15 }, draw_values, on_form)
     assert ios.prop("room", "accessibilityValue") == "{\"min\":0,\"max\":60,\"now\":15}"
     assert ios.prop("empty", "accessibilityValue") == "{\"min\":0,\"max\":1,\"now\":0}"
+    assert ios.prop("reversed", "accessibilityValue") == "{\"min\":0,\"max\":1,\"now\":0}"
     for platform in [Platform.Android, Platform.Web] {
         let t = Test.open_in<Form, FormMsg>(Form { open: 15 }, Env { platform }, draw_values, on_form)
         assert t.prop("room", "accessibilityValue") == "{\"min\":-10,\"max\":50,\"now\":5}"
         assert t.prop("empty", "accessibilityValue") == "{\"min\":0,\"max\":0,\"now\":0}"
+        assert t.prop("reversed", "accessibilityValue") == "{\"min\":20,\"max\":20,\"now\":20}"
     }
 }
 

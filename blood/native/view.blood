@@ -496,8 +496,9 @@ pub struct Value {
 pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
     let ios = v.env.platform is .Ios
     let from = if ios { value.min } else { 0 }
-    let max = if ios && value.max <= value.min { 1 } else { value.max - from }
-    let now = std.num.max(std.num.min(value.now, value.max), value.min) - from
+    let top = std.num.max(value.max, value.min)
+    let max = if ios && top == value.min { 1 } else { top - from }
+    let now = std.num.clamp(value.now, value.min, top) - from
     let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
     v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":${value.min - from},\"max\":$max,\"now\":$now$text}")
 }
