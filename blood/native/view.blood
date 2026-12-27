@@ -493,13 +493,22 @@ pub struct Value {
     pub text: str = ""
 }
 
+priv fn value_offset(n: i64, low: i64) -> u64 {
+    if low < 0 && n >= 0 { return (-(low + 1)).to_u64() + 1 + n.to_u64() }
+    (n - low).to_u64()
+}
+
 pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
-    let from = if v.env.platform is .Ios { value.min } else { 0 }
-    let top = std.num.max(value.max, value.min)
-    let max = if top == value.min { top + 1 } else { top }
-    let now = std.num.clamp(value.now, value.min, top)
+    let low = if value.min == std.i64.MAX { 0 } else { value.min }
+    let top = if value.min == std.i64.MAX { 0 } else { std.num.max(value.max, low) }
+    let max = if top == low { top + 1 } else { top }
+    let now = std.num.clamp(value.now, low, top)
     let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
-    v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":${value.min - from},\"max\":${max - from},\"now\":${now - from}$text}")
+    if v.env.platform is .Ios {
+        v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":0,\"max\":${value_offset(max, low)},\"now\":${value_offset(now, low)}$text}")
+    } else {
+        v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":$low,\"max\":$max,\"now\":$now$text}")
+    }
 }
 
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {
