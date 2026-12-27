@@ -182,6 +182,36 @@ test "a screen reader hears if a checkbox is checked" {
     }
 }
 
+priv fn draw_states(s: Form, mut v: View<FormMsg>) {
+    v.row("tab", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.role(.Tab)
+        if s.open == 0 { v.selected(s.wifi) }
+        v.disabled(false)
+    }
+    v.row("send", Style {}) { v =>
+        if s.wifi { v.on_press(.Open(1)) }
+        v.role(.Button)
+        v.label("Send")
+        v.disabled(!s.wifi)
+    }
+}
+
+test "a screen reader hears if a tab is chosen and if a button is off" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_states, on_form)
+        assert t.prop("tab", "accessibilityState") == "{\"selected\":false,\"disabled\":false}"
+        assert t.prop("send", "accessibilityState") == "{\"disabled\":true}"
+        assert t.prop("send", "accessibilityRole") == "button"
+        assert t.prop("send", "accessible") == "true"
+        t.tap("tab")
+        assert t.prop("tab", "accessibilityState") == "{\"selected\":true,\"disabled\":false}"
+        assert t.prop("send", "accessibilityState") == "{\"disabled\":false}"
+        t.tap("send")
+        assert t.prop("tab", "accessibilityState") == "{\"disabled\":false}"
+    }
+}
+
 priv fn draw_values(s: Form, mut v: View<FormMsg>) {
     let now = s.open.to_i64()
     v.row("volume", Style {}) { v =>
