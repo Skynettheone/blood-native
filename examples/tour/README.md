@@ -12,6 +12,8 @@ Open **Pulse**. Slowly slide up over the drop to open the iris. Slide down to re
 
 The drop takes inspiration from [Blood’s interactive WebAssembly demo](https://blood-lang.org/). Pulse uses 24 native shapes and springs. [Its source](src/pulse.blood) shows how to drive them from a vertical scroll offset.
 
+Open **Places** and tap a drop. The sheet with the opening hours leaves the map in reach: drag it, or tap another drop. Pull the sheet up to cover the map, and down to close it.
+
 ## Camera
 
 Open **Camera** at the end of the list on a real phone. Grant camera access to show a live rear-camera preview. Tap **Flip camera** to switch lenses. Tap **Scan a code** to read one QR code: the page shows its text, never opens it, and stops listening. **Scan again** starts anew. Flipping the camera or leaving the page stops the scanner too. Going back or putting the app in the background removes the preview. Returning checks permission again. If you deny permission and the phone can ask again, tap **Allow camera**. If it can't, tap **Open Settings**, allow camera access for Expo Go or your development build, then return to Camera. Expo Go also keeps its own answer for each project: after allowing access in Settings, go back and open Camera again. A build without `expo-camera` says so.
