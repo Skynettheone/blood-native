@@ -3,7 +3,7 @@ namespace native
 priv const ROUNDS: u32 = 8
 
 @derive(Copy)
-pub struct Goal { id: Id, row: u64, y: f32, animated: bool = true }
+pub struct Goal { id: Id, row: u64, y: f32, animated: bool = true, returns: bool = false }
 
 @derive(Copy)
 pub struct Jump {
@@ -31,8 +31,8 @@ fn View.leap<Msg>(mut v: View<Msg>, i: u64) {
 
 priv fn Scroll.leap(mut s: Scroll, goal: Goal, android: bool) {
     s.follow()
-    let row = if goal.row > 0 { std.num.min(goal.row, s.count - 1) } else { s.row_at(goal.y) }
-    let y = if goal.row > 0 { goal.y } else { goal.y - s.place(row) }
+    let row = if goal.returns || goal.row > 0 { std.num.min(goal.row, s.count - 1) } else { s.row_at(goal.y) }
+    let y = if goal.returns { s.inside(goal.y) } else if goal.row > 0 { goal.y } else { goal.y - s.place(row) }
     let to = s.place(row) + y
     let rest = s.within(to)
     let far = apart(rest, s.y) > s.height * 2.0
@@ -98,7 +98,7 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
     let late = r.env.platform is .Android && r.view.scrolls[i].slipped()
     if animated && (jump.far || late) { r.command(goal.id, C_SCROLL_TO, "[$x,$from,false]") }
     r.command(goal.id, C_SCROLL_TO, "[$x,$to,$animated]")
-    r.view.scrolls[i].jump.on = r.view.scrolls[i].jumps()
+    r.view.scrolls[i].jump.on = jump.rest != r.view.scrolls[i].y
     r.view.scrolls[i].jump.rest = std.f32.min(to, jump.rest)
 }
 

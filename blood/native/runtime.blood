@@ -665,6 +665,7 @@ priv fn Runtime.aim<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runti
             let page = r.page_of(id)
             if page < r.view.scrolls.len() && row == 0 && r.landing(id, y) < 0.0 { r.view.scrolls[page].over = true }
         }
+        if r.pending[i] is .Return { spot } { r.spare.goals.push(spot.goal()) }
     }
 }
 
@@ -1078,6 +1079,7 @@ priv fn Runtime.after_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut
             .Focus { id } => r.command(id, C_FOCUS, "[]")
             .Blur => r.command(r.view.focus, C_BLUR, "[]")
             .ScrollTo { id, x, y, animated, row } => r.scroll(Goal { id, row, y, animated }, x, asked)
+            .Return { spot } => r.go_back_to(spot, asked)
             .Call { module, method, args } => {
                 r.out.word(OP_CALL)
                 r.out.word(0)

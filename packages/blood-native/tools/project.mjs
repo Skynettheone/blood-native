@@ -189,8 +189,9 @@ pub fn load(lo: u32, hi: u32, input: [u8]) -> u32 {
     let .Some(b) = std.hot.try_box_take<Box>(h) else { return 0 }
     defer { std.hot.box_put<Box>(h, move b) }
 ${keeps ? `    let text = std.bytes.to_str(input) catch { _ => return 0 }
-    let end = text.find("\\n") catch { _ => return 0 }
-    let state = std.json.decode<${name}.State>(text[end + 1..text.len()]) catch { _ => return 0 }
+    let end = text.find("\\n") catch { _ => text.len() }
+    let from = if end < text.len() { end + 1 } else { 0 }
+    let state = std.json.decode<${name}.State>(text[from..text.len()]) catch { _ => return 0 }
     b.app.load(move state)
     b.app.return_to(std.json.decode<Vec<native.Spot>>(text[0..end]) catch { _ => [] })
     1` : `    0`}

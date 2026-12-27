@@ -40,12 +40,14 @@ for (const os of ['ios', 'android']) {
       assert.notEqual(seen.row, '0')
       assert.deepEqual(place(phone), seen)
       assert.equal(app.stats()?.reload, 'restored')
+      assert.ok(app.says('"two"\nlines'))
       phone.scroll(-40, 60)
     })
 
     test(`${os}: a ${kind} keeps its place over a compile error`, async () => {
       const { phone, seen } = await open(() => {
         app.breakWith('src/main.blood:3:1 nothing here is called foo')
+        assert.ok(app.texts().some((text) => text.includes('nothing here is called foo')))
         app.reload()
       })
       phone.rest()
@@ -54,7 +56,7 @@ for (const os of ['ios', 'android']) {
 
     for (const [name, outcome, change] of [
       ['an incompatible state', 'incompatible', (saved: string) => saved.replace('"count":10000', '"count":"many"')],
-      ['a snapshot without places', 'incompatible', (saved: string) => saved.slice(saved.indexOf('\n') + 1)],
+      ['a snapshot without places', 'restored', (saved: string) => saved.slice(saved.indexOf('\n') + 1)],
       ['damaged places', 'restored', (saved: string) => `[{"id":${saved.slice(saved.indexOf('\n'))}`],
     ] as const) {
       test(`${os}: a ${kind} opens at the top after ${name}`, async (t) => {
@@ -69,6 +71,7 @@ for (const os of ['ios', 'android']) {
         })
         phone.rest()
         assert.equal(app.stats()?.reload, outcome)
+        assert.equal(app.says('"two"\nlines'), outcome === 'restored')
         assert.equal(phone.offset, 0)
       })
     }
