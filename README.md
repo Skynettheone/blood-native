@@ -155,6 +155,7 @@ test "a tap counts" {
 - [Inspect renders and recover state after an edit](docs/DEVTOOLS.md)
 - [Preview Blood upgrades on your app](docs/UPGRADE.md)
 - [Add battery support and generate typed Expo bindings](docs/MODULES.md)
+- [List the events of one day](examples/calendar) from the phone's calendar
 - [Tune variable-height feeds and interrupt springs](docs/LISTS_AND_MOTION.md)
 
 ## Hot reload
