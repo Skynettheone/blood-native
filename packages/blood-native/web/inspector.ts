@@ -18,7 +18,27 @@ export function stepTimesLabel(times: StepTimes | null): string {
   return `Step times (ms) · ${count} — Engine median ${times.engine.median.toFixed(2)}, p95 ${times.engine.p95.toFixed(2)} · Host median ${times.host.median.toFixed(2)}, p95 ${times.host.p95.toFixed(2)}`
 }
 
-export function inspect(history: () => StepSample[], profile: (limit?: number) => void, generation: () => number) {
+export function textSizes(resize: (scale: number) => void) {
+  const group = document.createElement('div')
+  group.className = 'sizes'
+  group.setAttribute('role', 'group')
+  group.setAttribute('aria-label', 'Text size')
+  const buttons = [1, 1.5, 2].map(scale => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = `${scale * 100}%`
+    button.setAttribute('aria-pressed', String(scale === 1))
+    button.onclick = () => {
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+      resize(scale)
+    }
+    return button
+  })
+  group.append('Text size', ...buttons)
+  return group
+}
+
+export function inspect(history: () => StepSample[], profile: (limit?: number) => void, generation: () => number, resize: (scale: number) => void) {
   const panel = document.createElement('aside')
   panel.id = 'bn-inspect'
   panel.setAttribute('aria-label', 'Blood Native inspector')
@@ -27,6 +47,8 @@ export function inspect(history: () => StepSample[], profile: (limit?: number) =
 body:has(#bn-inspect) { grid-template-columns: 393px minmax(365px, 485px); justify-content: center; gap: 6vw; padding: 32px; height: auto; min-height: 100%; }
 #bn-inspect { --engine: light-dark(#bb2349,#ff7390); --host: light-dark(#3668b1,#82b8ff); --rule: light-dark(#dfdce0,#433940); --dim: light-dark(#655d60,#bfb4ba); background: light-dark(#fff,#241f22); color: light-dark(#231b20,#fcf6fa); border: 1px solid var(--rule); border-radius: 16px; padding: 22px; width: 100%; font: 14px/1.45 system-ui; font-variant-numeric: tabular-nums; }
 #bn-inspect header, #bn-inspect footer, #bn-inspect .legend { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+#bn-inspect .sizes { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; font-weight:600; }
+#bn-inspect .sizes button { font-weight:400; }
 #bn-inspect h2 { margin:0 auto 0 0; font-size:21px; letter-spacing:-.6px; }
 #bn-inspect button { font:inherit; cursor:pointer; border:1px solid var(--rule); border-radius:7px; padding:6px 10px; color:inherit; background:transparent; }
 #bn-inspect button:hover, #bn-inspect button[aria-pressed=true] { background: light-dark(#f4eff2,#3c3036); }
@@ -71,6 +93,7 @@ body:has(#bn-inspect) { grid-template-columns: 393px minmax(365px, 485px); justi
     pause.focus({ preventScroll: true })
   }
   document.body.prepend(jump)
+  panel.querySelector('header')!.after(textSizes(resize))
   document.body.append(panel)
   const [pause, clear] = Array.from(panel.querySelectorAll('button'))
   const list = panel.querySelector<HTMLElement>('.rows')!

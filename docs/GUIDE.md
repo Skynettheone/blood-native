@@ -519,6 +519,8 @@ The browser's tab shows the `name` and the `icon` from `app.json`, also after `b
 
 The browser preview draws the whole phone smaller when the window is too low for it. `v.env.width` and `v.env.height` stay the same.
 
+To check larger phone text in the browser, open the preview with `?inspect` and pick a size under Text size. See [DEVTOOLS.md](DEVTOOLS.md).
+
 If a request works on a phone but the browser preview says `Failed to fetch`, check the browser console for a CORS error. The browser can read a response from another origin only if the server allows it. If you control the server, configure it to allow the preview's origin with `Access-Control-Allow-Origin`. You can also try the request on a phone or in a simulator.
 
 Things that just happen are commands. `on` gives them to `cmds`:

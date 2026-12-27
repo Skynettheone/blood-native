@@ -22,14 +22,14 @@ body { display: grid; place-items: center; background: light-dark(#e9e4e4, #1410
 .bn-view[data-name]::before { content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: light-dark(#efebec, #242021); color: #8e8689; font-size: 14px; }
 [data-press-area]::before { content: ""; position: absolute; inset: var(--press-area); }
 .bn-view:focus-visible, .bn-text:focus-visible, .bn-image:focus-visible { outline-offset: -2px; }
-.bn-text { position: relative; flex-shrink: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 14px; line-height: normal; color: light-dark(#000, #fff); }
+.bn-text { position: relative; flex-shrink: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: calc(14px * var(--text, 1)); line-height: normal; color: light-dark(#000, #fff); }
 .bn-scroll { overflow: hidden auto; overflow-anchor: none; overscroll-behavior: contain; }
 .bn-strip { overflow: auto hidden; flex-direction: row; scrollbar-width: none; }
 .bn-scroll.bn-bare { scrollbar-width: none; }
 .bn-scroll > .bn-view:first-child { margin-top: var(--under, 0); }
 .bn-image { contain: size; }
 .bn-svg { position: relative; flex-shrink: 0; overflow: hidden; }
-.bn-input { flex-shrink: 0; min-width: 0; border: 0 solid; outline: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: light-dark(#000, #fff); resize: none; user-select: text; -webkit-user-select: text; }
+.bn-input { flex-shrink: 0; min-width: 0; border: 0 solid; outline: 0; background: none; padding: 0; font: inherit; font-size: calc(14px * var(--text, 1)); color: light-dark(#000, #fff); resize: none; user-select: text; -webkit-user-select: text; }
 .bn-input::placeholder { color: var(--hint, #8e8e93); opacity: 1; }
 .bn-switch { appearance: none; margin: 0; flex-shrink: 0; position: relative; width: 63px; height: 28px; border-radius: 14px; background: light-dark(#e3e0e1, #39363a); transition: background .25s; }
 .bn-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 37px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: left .25s; }
