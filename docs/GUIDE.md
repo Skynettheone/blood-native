@@ -779,7 +779,7 @@ test "adding a person" {
 
 | Call | What it does |
 | --- | --- |
-| `tap`, `press`, `release` | Touch the view at a path |
+| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it and `press_problem` names the blocker |
 | `hold` | Press the view at a path long enough for a long press, and lift |
 | `press_with`, `release_with` | The same with one of several fingers, by number |
 | `drag(path, x, y, ms)` | Move a finger over a view and lift it |
