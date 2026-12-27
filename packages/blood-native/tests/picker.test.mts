@@ -148,6 +148,7 @@ test('a changed iOS contract names the view and the prop', async () => {
   assert.deepEqual(problems(inProps('var systemImage:'), 'var icon:'), [`${picker} the SDK no longer declares the prop systemImage`])
   assert.deepEqual(problems(inProps('var label: String\\?'), 'var label: Double?'), [`${picker} the prop label is Double in the SDK, Blood sends string`])
   assert.deepEqual(problems(inProps('var systemImage: String\\?'), 'var systemImage: String'), [`${picker} the SDK requires the prop systemImage, which Blood omits`])
+  assert.deepEqual(problems(inProps('var systemImage: String\\?'), 'var note: String = "}"\n  @Field var systemImage: String'), [`${picker} the SDK requires the prop systemImage, which Blood omits`])
   assert.deepEqual(problems(inProps('var onSelectionChange = EventDispatcher\\(\\)'), ''), [`${picker} the SDK no longer declares the event onSelectionChange`])
   assert.deepEqual(problems('ExpoUIView(PickerView.self)', ''), [`${picker} the SDK no longer registers this view`])
   assert.throws(() => problems('class PickerProps', 'class MenuProps'), /0 matches for class PickerProps/)
@@ -159,6 +160,7 @@ test('a changed Android contract names the view and the prop', async () => {
   const button = 'ExpoUI.SegmentedButtonView on android:'
   assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val active: Boolean = false,\n  val checked'), [`${button} the SDK no longer declares the prop selected`])
   assert.deepEqual(problems(/val enabled(?=: Boolean = true,\s+val colors: SegmentedButtonColors)/, 'val disabled'), [`${button} the SDK no longer declares the prop enabled`])
+  assert.deepEqual(problems(/val enabled: Boolean = true(?=,\s+val colors: SegmentedButtonColors)/, 'val note: String = ")",\n  val enabled: Boolean'), [`${button} the SDK requires the prop enabled, which Blood omits`])
   assert.deepEqual(problems(/(?<=<SegmentedButtonProps>\("SegmentedButtonView"\) \{\s+)val onButtonPressed by Event<Unit>\(\)/, ''), [`${button} the SDK no longer declares the event onButtonPressed`])
   assert.deepEqual(problems('("SegmentedButtonView")', '("ToggleView")'), [`${button} the SDK no longer registers this view`])
   assert.throws(() => problems('data class SegmentedButtonProps', 'data class ButtonishProps'), /0 matches for data class SegmentedButtonProps/)

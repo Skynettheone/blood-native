@@ -116,11 +116,12 @@ function only(source: string, pattern: string): RegExpExecArray {
 }
 
 function enclosed(source: string, head: RegExpExecArray, open: string, close: string): string {
-  const start = source.indexOf(open, head.index + head[0].length)
+  const code = source.replace(/"(?:\\.|[^"\\\n])*"/g, (text) => ' '.repeat(text.length))
+  const start = code.indexOf(open, head.index + head[0].length)
   let depth = 0
-  for (let at = start; start >= 0 && at < source.length; at++) {
-    if (source[at] === open) depth++
-    if (source[at] === close && --depth === 0) return source.slice(start + 1, at)
+  for (let at = start; start >= 0 && at < code.length; at++) {
+    if (code[at] === open) depth++
+    if (code[at] === close && --depth === 0) return source.slice(start + 1, at)
   }
   throw new Error(`Cannot read the SDK: no end after ${head[0]}`)
 }
