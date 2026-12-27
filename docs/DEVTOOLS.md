@@ -41,7 +41,7 @@ History starts disabled. Each call to `profile` clears history and sets a limit 
 
 ## Check a live reload
 
-Tap **More** in the counter, edit its label and save. The number should survive if the updated app can decode the previous state. Check `bloodNative.stats.reload` on the web or `stats()?.reload` on the phone.
+Tap **More** in the counter, edit its label and save. The number should survive if the updated app can decode the previous state. A `v.list` or `v.feed` under the same path also returns to its first visible row. If the list got shorter and no longer has that place, it stops at its end. A `v.scroll` starts at its top. Check `bloodNative.stats.reload` on the web or `stats()?.reload` on the phone.
 
 | Outcome | Meaning |
 | --- | --- |

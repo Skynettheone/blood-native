@@ -4,6 +4,7 @@ namespace app
 pub struct State {
     even: bool = false
     count: u64 = 20
+    note: str = ""
 }
 
 @derive(Eq)
@@ -14,6 +15,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Even => { s.even = true }
         .Load => {
             s.count = 10_000
+            s.note = "\"two\"\nlines"
             cmds.scroll_to_row("chat", 9999)
         }
         .Send => {
@@ -31,6 +33,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
     } else {
         v.feed("chat", s.count, { _ => 90.0 }, native.Style { gap: 8.0, ..look }) { v, i => v.text("text", "$i", native.Style {}) }
     }
+    v.text("note", s.note, native.Style {})
     v.button("even", "Even", .Even, native.Style {})
     v.button("load", "Load", .Load, native.Style {})
     v.button("send", "Send", .Send, native.Style {})

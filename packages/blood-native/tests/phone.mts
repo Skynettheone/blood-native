@@ -53,8 +53,21 @@ export class Phone {
     return this.page.rows.find((row) => Math.abs(row.top - this.offset - this.home) < 1)?.node
   }
 
+  get top(): Row | undefined {
+    return this.page.rows.find((row) => row.bottom > this.offset)
+  }
+
   get last(): FakeNode | undefined {
     return this.page.long - this.offset - SCREEN < 1 ? this.page.rows.at(-1)?.node : undefined
+  }
+
+  reload(run: () => void): void {
+    this.frames = []
+    this.ran = this.fabric.commands.length
+    run()
+    this.offset = this.left = this.waits = 0
+    this.page = this.layout()
+    this.event = { y: 0, page: this.page }
   }
 
   scroll(by: number, frames: number): void {

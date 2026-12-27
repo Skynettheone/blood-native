@@ -761,7 +761,7 @@ Saves are written to a second file before replacing the saved file. An interrupt
 
 A save waits for a moment, so that many in a row are written once. When the app goes to the background it is written right away, also one from the message of `v.on_leave`.
 
-`@derive(std.Json)` on `State` is for hot reload. It lets the app keep its state when you save a file.
+`@derive(std.Json)` on `State` is for hot reload. It lets the app keep its state when you save a file, and its lists and feeds return to the row they showed.
 
 ## Tests
 
