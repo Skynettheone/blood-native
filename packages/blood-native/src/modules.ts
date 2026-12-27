@@ -3,8 +3,11 @@ import type { Answer, Stop } from './device'
 export type Method = (args: any[], answer: Answer) => Stop | void
 export type Module = Record<string, (...args: any[]) => any>
 
+export const rebuild = 'If it comes from a package, add the package and build the app again: a reload is not enough.'
+
 export interface Place {
   name: string
+  advice?(module: string): string
   builtIn(module: string, method: string): Method | undefined
   find(module: string): Module | null | undefined
 }
@@ -30,7 +33,7 @@ export class Modules {
       if (fast) return fast(args, answer)
       const target = own ?? this.place.find(module)
       const run = target?.[method]
-      if (typeof run !== 'function') return this.missing(module, method, answer)
+      if (typeof run !== 'function') return this.missing(module, method, !!target, answer)
       Promise.resolve(run.apply(target, args)).then(
         (value) => answer(true, 200, said(value)),
         (error) => answer(false, 0, text(error)),
@@ -44,7 +47,7 @@ export class Modules {
     try {
       const args = json ? JSON.parse(json) : []
       const target = [this.own.get(module), this.place.find(module)].find((each) => typeof each?.addListener === 'function')
-      if (!target) return this.missing(module, 'addListener', answer)
+      if (!target) return this.missing(module, 'addListener', !!(this.own.get(module) ?? this.place.find(module)), answer)
       const subscription = target.addListener(event, (data: unknown) => answer(true, 200, said(data)), ...args)
       if (typeof subscription?.remove !== 'function') throw new Error(`${module}.addListener has to return an object with remove()`)
       return () => subscription.remove()
@@ -53,7 +56,8 @@ export class Modules {
     }
   }
 
-  private missing(module: string, method: string, answer: Answer): void {
-    answer(false, 404, `${module}.${method} is not in ${this.place.name}`)
+  private missing(module: string, method: string, found: boolean, answer: Answer): void {
+    const advice = found ? '' : this.place.advice?.(module)
+    answer(false, 404, `${module}.${method} is not in ${this.place.name}${advice ? `. ${advice}` : ''}`)
   }
 }

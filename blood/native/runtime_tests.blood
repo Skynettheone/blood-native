@@ -173,6 +173,21 @@ test "a change is not animated when the phone asks for less motion" {
     }
 }
 
+priv fn draw_direction(s: Count, mut v: View<SlideMsg>) {
+    v.text("way", if v.env.rtl { "right to left" } else { "left to right" }, Style {})
+}
+
+test "the app is told which way the layout runs, and left to right when nobody says" {
+    let plain = Test.open<Count, SlideMsg>(Count {}, draw_direction, on_slide)
+    assert plain.text("way") == "left to right"
+    for platform in [Platform.Ios, .Android, .Web] {
+        for rtl in [false, true] {
+            let t = Test.open_in<Count, SlideMsg>(Count {}, Env { platform, rtl }, draw_direction, on_slide)
+            assert t.text("way") == if rtl { "right to left" } else { "left to right" }
+        }
+    }
+}
+
 @derive(Eq)
 enum SeekMsg { Open, Focus(str), Scroll(str), Row(str) }
 

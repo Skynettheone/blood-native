@@ -8,6 +8,7 @@ import { openProject, repository } from '../tools/project.mjs'
 import { exportWeb } from '../tools/web.mjs'
 
 const { Browser, services } = await import('../web/browser.ts')
+const { Writer } = await import('../src/wire.ts')
 
 function open(t: TestContext, hash = '') {
   const names = ['document', 'window', 'location', 'matchMedia'] as const
@@ -116,6 +117,50 @@ test('each announcement is a new line for a screen reader, and leaves later', (t
   assert.equal(lines.length, 1)
   t.mock.timers.tick(500)
   assert.deepEqual(lines, [])
+})
+
+test('the browser writes the direction of the app, and tells of a new one until unwatch', (t) => {
+  const { browser } = open(t)
+  const scope = globalThis as unknown as Record<string, unknown>
+  const before = { getComputedStyle: scope.getComputedStyle, MutationObserver: scope.MutationObserver, devicePixelRatio: scope.devicePixelRatio }
+  t.after(() => { Object.assign(scope, before) })
+  let direction = 'ltr'
+  let turn: (() => void) | null = null
+  const watched: unknown[] = []
+  Object.assign(scope, {
+    devicePixelRatio: 1,
+    getComputedStyle: () => ({ direction }),
+    MutationObserver: class {
+      run: () => void
+      constructor(run: () => void) {
+        this.run = run
+      }
+      observe(target: unknown, options: unknown) {
+        watched.push([target, options])
+        turn = this.run
+      }
+      disconnect() {
+        turn = null
+      }
+    },
+  })
+  const page = {}
+  Object.assign(document, { documentElement: Object.assign(page, { dataset: {} }) })
+  Object.assign(browser as unknown as Record<string, unknown>, { dark: Object.assign(new EventTarget(), { matches: false }), calm: Object.assign(new EventTarget(), { matches: false }) })
+  const written = () => {
+    const input = new Writer()
+    browser.write(input)
+    return input.words[input.length - 1]
+  }
+  assert.equal(written(), 0)
+  const told: number[] = []
+  browser.watch(() => void told.push(written()))
+  assert.deepEqual(watched, [[page, { attributeFilter: ['dir'] }]])
+  direction = 'rtl'
+  turn!()
+  assert.deepEqual(told, [1])
+  browser.unwatch()
+  assert.equal(turn, null)
 })
 
 test('the page runs index.js, so that modules of the app are there before it starts', async () => {

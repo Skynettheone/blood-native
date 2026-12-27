@@ -243,6 +243,7 @@ test('an exported page names the sources it was made from', async () => {
   assert.ok(existsSync(join(out, 'app.wasm')))
   assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes(`<html lang="en" data-version="${hash}">`))
   assert.ok(!readFileSync(join(out, 'index.html'), 'utf8').includes('index.js'))
+  assert.ok(!readFileSync(join(out, 'index.html'), 'utf8').includes('data-live'))
 })
 
 const appWithoutConfig = () => {

@@ -28,6 +28,8 @@ const SIDES: Record<string, string[]> = {
   borderLeftWidth: ['borderLeftWidth', 'borderWidth'],
 }
 
+const GROWS = new Set(['fontSize', 'letterSpacing', 'lineHeight'])
+
 const BARE = new Set(['zIndex', 'opacity', 'aspectRatio', 'flexGrow', 'flexShrink', 'fontWeight'])
 
 const FONTS: Record<string, string> = {
@@ -45,6 +47,8 @@ export function color(argb: number): string {
 
 const size = (value: number | string): string => (typeof value === 'number' ? `${value}px` : value)
 
+const grown = (value: string): string => `calc(${value} * var(--text, 1))`
+
 export function css(props: Props, text: boolean): Props {
   const out: Props = {}
   for (const [side, names] of Object.entries(SIDES)) {
@@ -55,6 +59,7 @@ export function css(props: Props, text: boolean): Props {
     if (value === null || value === undefined) continue
     if (PLAIN.has(key)) {
       out[key] = BARE.has(key) || typeof value === 'string' ? String(value) : `${value}px`
+      if (GROWS.has(key)) out[key] = grown(out[key])
       continue
     }
     switch (key) {

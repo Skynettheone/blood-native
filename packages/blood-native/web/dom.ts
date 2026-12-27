@@ -415,6 +415,7 @@ export class DomFabric {
     say(element, 'aria-label', props.accessibilityLabel)
     say(element, 'aria-description', props.accessibilityHint)
     say(element, 'aria-checked', props.accessibilityState?.checked?.toString())
+    for (const part of ['min', 'max', 'now', 'text']) say(element, `aria-value${part}`, props.accessibilityValue?.[part]?.toString())
     for (const key of Object.keys(family.style)) if (!(key in next)) put(element, key, '')
     for (const [key, value] of Object.entries(next)) if (family.style[key] !== value) put(element, key, value)
     family.style = next

@@ -190,6 +190,8 @@ pub struct Test<S, Msg> {
     screen: Mirror
     typed: u32 = 0
     fingers: Vec<u32> = []
+    blocked_fingers: Vec<u32> = []
+    pub press_problem: str = ""
     rows: Vec<(Id, f32)> = []
     finger_x: f32 = 1.0
     finger_y: f32 = 1.0
@@ -231,6 +233,7 @@ pub fn Env.write(e: Env, mut w: Wire) {
     w.num(e.keyboard)
     w.word(if e.reduce_motion { 1 } else { 0 })
     w.word(e.os)
+    w.word(if e.rtl { 1 } else { 0 })
 }
 
 pub fn Test.feed<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
@@ -246,6 +249,11 @@ pub fn Test.feed<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
 }
 
 pub fn Test.step<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
+    t.step_raw(input)
+    t.cancel_covered_press()
+}
+
+priv fn Test.step_raw<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
     let bytes: Vec<u8> = []
     let header: Vec<u32> = [(t.now & 0xFFFF_FFFF).to_u32(), (t.now >> 32).to_u32(), 0]
     for word in header { push_word(mut bytes, word) }
@@ -308,17 +316,87 @@ fn Test.slot<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, pa
 
 pub fn Test.has<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str) -> bool { t.slot(path) != NONE }
 
+// Walk the visible screens, not sheets retained under another screen or closed tab.
+priv fn Tree.active_sheet(t: Tree) -> u32 {
+    let found = NONE
+    let i: u64 = 0
+    while i < t.nodes.len() {
+        let end = t.nodes[i].end.to_u64()
+        if t.nodes[i].flags & F_CLOSED != 0 {
+            i = end
+            continue
+        }
+        if t.nodes[i].flags & F_SCREEN != 0 {
+            if end < t.nodes.len() && t.nodes[end].parent == t.nodes[i].parent && t.nodes[end].flags & F_SCREEN != 0 {
+                i = end
+                continue
+            }
+            let presentation = t.attr(i.to_u32(), K_STACK_PRESENTATION)
+            if presentation != NONE && t.attrs[presentation.to_u64()].bits == S_FORM_SHEET { found = i.to_u32() }
+        }
+        i += 1
+    }
+    found
+}
+
+// A timer or reply can draw a sheet while a finger is still down.
+priv fn Test.cancel_covered_press<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>) {
+    if !t.app.press.live && !t.app.grab.live { return }
+    let sheet = t.app.view.tree.active_sheet()
+    if sheet == NONE { return }
+    let id = t.app.view.tree.nodes[sheet.to_u64()].id
+    let covered_press = t.app.press.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.press.id), id)
+    let covered_drag = t.app.grab.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.grab.id), id)
+    if !covered_press && !covered_drag { return }
+    if covered_press && !covered_drag && t.app.grab.live {
+        // The previous step already reached the mirror. Apply only the
+        // press timer cancellations, then redraw without cancelling the drag.
+        t.app.out.words.clear()
+        t.app.touch_cancel()
+        t.screen.run(t.app.out.words)
+        t.step_raw(Wire {})
+        return
+    }
+    // A valid sheet press may also pick up an unmoved drag on an outer container.
+    if covered_drag && !covered_press && t.app.press.live && !t.app.grab.moving {
+        t.app.grab = Grab {}
+        return
+    }
+    t.press_problem = "Press cancelled: blocked by sheet ${t.about(sheet.to_u64())}"
+    let _ = dbg(t.press_problem.clone())
+    for finger in t.fingers { if !t.blocked_fingers.contains(finger) { t.blocked_fingers.push(finger) } }
+    t.fingers.clear()
+    t.step_raw(Wire { words: [EV_NATIVE, E_TOUCH_CANCEL, 0, 0] })
+}
+
 pub fn Test.press<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.press_with(path, 0) }
 
 pub fn Test.press_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, finger: u32) {
-    let slot = t.slot(path)
+    let at = t.app.view.tree.find(Id.of(path))
+    assert at != NONE
+    let slot = t.app.view.tree.nodes[at.to_u64()].slot
     assert slot != NONE
+    t.blocked_fingers.retain { f => f != finger }
+    t.press_problem = ""
+    let sheet = t.app.view.tree.active_sheet()
+    if sheet != NONE && !t.app.view.tree.inside(at, t.app.view.tree.nodes[sheet.to_u64()].id) {
+        t.press_problem = "Cannot press '$path': blocked by sheet ${t.about(sheet.to_u64())}"
+        let _ = dbg(t.press_problem.clone())
+        t.blocked_fingers.push(finger)
+        return
+    }
     t.touch(E_TOUCH_START, slot, finger)
 }
 
 pub fn Test.release<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.release_with(path, 0) }
 
-pub fn Test.release_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, finger: u32) { t.touch(E_TOUCH_END, t.slot(path), finger) }
+pub fn Test.release_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, finger: u32) {
+    if t.blocked_fingers.contains(finger) {
+        t.blocked_fingers.retain { f => f != finger }
+        return
+    }
+    t.touch(E_TOUCH_END, t.slot(path), finger)
+}
 
 pub fn Test.tap<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) {
     t.press(path)
@@ -333,10 +411,12 @@ pub fn Test.hold<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
 
 pub fn Test.cancel<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) {
     t.fingers.clear()
+    t.blocked_fingers.clear()
     t.event(path, E_TOUCH_CANCEL)
 }
 
 pub fn Test.move_by<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, x: f32, y: f32, ms: f32) {
+    if t.blocked_fingers.contains(0) { t.wait(ms); return }
     let steps = if ms > 16.0 { (ms / 16.0).to_u32() } else { 1 }
     let n = steps.to_f32()
     for _ in 0..steps {

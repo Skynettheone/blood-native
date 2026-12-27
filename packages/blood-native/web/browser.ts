@@ -133,6 +133,13 @@ export const services = new Modules({
   find: (module) => events[module],
 })
 
+export function textSize(scale: number): void {
+  const { dataset, style } = document.documentElement
+  dataset.text = String(scale)
+  style.setProperty('--text', String(scale))
+  dispatchEvent(new Event('blood-native:text'))
+}
+
 export class Browser implements Device {
   readonly android = false
   private insets: Insets
@@ -159,7 +166,7 @@ export class Browser implements Device {
     input.num(this.root.offsetWidth)
     input.num(this.root.offsetHeight)
     input.num(devicePixelRatio)
-    input.num(1)
+    input.num(Number(document.documentElement.dataset.text ?? 1))
     input.word(theme ? (theme === 'dark' ? 1 : 0) : this.dark.matches ? 1 : 0)
     input.num(this.insets.top)
     input.num(this.insets.right)
@@ -168,6 +175,7 @@ export class Browser implements Device {
     input.num(0)
     input.word(this.calm.matches ? 1 : 0)
     input.word(0)
+    input.word(getComputedStyle(this.root).direction === 'rtl' ? 1 : 0)
   }
 
   watch(changed: () => void): void {
@@ -179,6 +187,10 @@ export class Browser implements Device {
     follow(this.calm, 'change')
     follow(window, 'resize')
     follow(window, 'blood-native:theme')
+    follow(window, 'blood-native:text')
+    const turned = new MutationObserver(changed)
+    turned.observe(document.documentElement, { attributeFilter: ['dir'] })
+    this.leave.push(() => turned.disconnect())
   }
 
   unwatch(): void {

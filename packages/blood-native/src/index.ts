@@ -5,7 +5,7 @@ import './react-events-preload'
 import { CompiledEngine, NativeEngine, type CompiledApp, type Engine, type NativeApp } from './engine'
 import { openFabric } from './fabric'
 import { Host, type Root, type Stats } from './host'
-import { Phone } from './phone'
+import { Phone, type Memory } from './phone'
 import { showProblem } from './problem'
 import { checkedLimit, type StepSample } from './profile'
 import { ReloadState, type ReloadOutcome } from './reload'
@@ -34,13 +34,14 @@ const fabric = openFabric((keep) => {
   Object.defineProperty(getFabricUIManager(), 'registerEventHandler', { value: keep })
 })
 TurboModuleRegistry.get('RNSModule')
+const memory: Memory = {}
 
 class Surface {
   private host: Host | null = null
   private engine: Engine | null = null
   private broken = false
   private readonly reload = new ReloadState()
-  private readonly phone = new Phone(services)
+  private readonly phone = new Phone(services, memory)
 
   constructor(
     private readonly rootTag: number,

@@ -3,7 +3,7 @@ namespace native
 @derive(Eq, std.Json)
 pub enum Recorded {
     Tap(str), Press(str), Release(str), Cancel(str), Pull(str), SwipeBack(str), OpenTab(str),
-    Wait(u64), Back, Leave, ComeBack, Settle
+    Wait(u64), Back, Leave, ComeBack, Settle, Focus(str), Blur(str)
 }
 
 @derive(Eq, std.Json)
@@ -48,6 +48,8 @@ priv fn Recorded.valid(step: Recorded) -> bool {
         .Pull(p) => trace_path(p)
         .SwipeBack(p) => trace_path(p)
         .OpenTab(p) => trace_path(p)
+        .Focus(p) => trace_path(p)
+        .Blur(p) => trace_path(p)
         .Wait(ms) => ms <= 5000
         _ => true
     }
@@ -78,6 +80,8 @@ priv fn Recorded.tuple(step: Recorded) -> str {
         .Pull(p) => "[\"pull\",\"$p\"]"
         .SwipeBack(p) => "[\"swipe_back\",\"$p\"]"
         .OpenTab(p) => "[\"open_tab\",\"$p\"]"
+        .Focus(p) => "[\"focus\",\"$p\"]"
+        .Blur(p) => "[\"blur\",\"$p\"]"
         .Wait(ms) => "[\"wait\",$ms]"
         .Back => "[\"back\"]"
         .Leave => "[\"leave\"]"

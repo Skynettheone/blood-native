@@ -486,6 +486,36 @@ pub fn View.checked<Msg>(mut v: View<Msg>, on: bool) {
     v.set_json(v.parent(), K_ACCESSIBILITY_STATE, if on { "{\"checked\":true}" } else { "{\"checked\":false}" })
 }
 
+pub struct Value {
+    pub now: i64
+    pub min: i64 = 0
+    pub max: i64 = 100
+    pub text: str = ""
+}
+
+priv fn value_offset(n: i64, low: i64) -> u64 {
+    if low < 0 && n >= 0 { return (-(low + 1)).to_u64() + 1 + n.to_u64() }
+    (n - low).to_u64()
+}
+
+pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
+    let low = if value.min == std.i64.MAX { 0 } else { value.min }
+    let top = if value.min == std.i64.MAX { 0 } else { std.num.max(value.max, low) }
+    let max = if top == low { top + 1 } else { top }
+    let now = std.num.clamp(value.now, low, top)
+    let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
+    let span = value_offset(max, low)
+    let exact_web = v.env.platform is .Web && low >= -9007199254740991 && max <= 9007199254740991
+    if !exact_web && span > 2147483647 {
+        let position = (value_offset(now, low).to_f64() / span.to_f64() * 2147483647.0 + 0.5).to_u64()
+        v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":0,\"max\":2147483647,\"now\":$position$text}")
+    } else if !exact_web && (v.env.platform is .Ios || low < -2147483648 || max > 2147483647) {
+        v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":0,\"max\":$span,\"now\":${value_offset(now, low)}$text}")
+    } else {
+        v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":$low,\"max\":$max,\"now\":$now$text}")
+    }
+}
+
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {
     if v.capturing { return }
     v.recorded = std.mem.replace(mut v.pending_recording, Recorder {})

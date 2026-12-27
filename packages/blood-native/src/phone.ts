@@ -1,29 +1,59 @@
 import { requireOptionalNativeModule } from 'expo'
-import { AccessibilityInfo, Appearance, BackHandler, Dimensions, Image, Keyboard, PixelRatio, Platform, UIManager } from 'react-native'
+import { AccessibilityInfo, Appearance, BackHandler, Dimensions, I18nManager, Image, Keyboard, PixelRatio, Platform, UIManager } from 'react-native'
 import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } from './device'
+import { rebuild } from './modules'
 import type { Services } from './services'
 import type { Writer } from './wire'
 
-function firstInsets(): Insets {
+function advice(module: string): string {
+  if (module.startsWith('ViewManagerAdapter_') || requireOptionalNativeModule(module)) return ''
+  return ` ${rebuild}`
+}
+
+export interface Memory {
+  measured?: Measured
+  windowHeight?: number
+}
+
+function initialMetrics(): Measured | undefined {
   try {
     const { initialWindowMetrics } = require('react-native-safe-area-context')
-    if (initialWindowMetrics?.insets) return initialWindowMetrics.insets
+    if (initialWindowMetrics?.insets) return initialWindowMetrics
   } catch {}
-  return { top: 0, right: 0, bottom: 0, left: 0 }
+}
+
+function fitsWindow(metrics: Measured): boolean {
+  const { frame } = metrics
+  return frame !== undefined && Math.abs(frame.width - Dimensions.get('window').width) <= 1
+}
+
+function firstMetrics({ measured, windowHeight }: Memory): Measured {
+  if (measured && fitsWindow(measured) && windowHeight !== undefined && Math.abs(windowHeight - Dimensions.get('window').height) > 1) {
+    return { insets: measured.insets }
+  }
+  const known = [measured, initialMetrics()].filter((metrics) => metrics !== undefined)
+  return known.find(fitsWindow) ?? { insets: known[0]?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 } }
 }
 
 export class Phone implements Device {
   readonly android = Platform.OS === 'android'
-  private insets = firstInsets()
+  private insets: Insets
   private keyboard = 0
   private calm = false
   private calmVersion = 0
-  private frame: { width: number; height: number } | null = null
+  private frame: { width: number; height: number } | null
   private subscriptions: Subscription[] = []
   private readonly missing = new Set<string>()
   assets: Record<string, number> = {}
 
-  constructor(private readonly services: Services) {}
+  constructor(
+    private readonly services: Services,
+    private readonly memory: Memory = {},
+  ) {
+    const { insets, frame } = firstMetrics(memory)
+    this.insets = insets
+    this.frame = frame ?? null
+  }
 
   asset(name: string): unknown {
     const id = this.assets[name]
@@ -44,7 +74,7 @@ export class Phone implements Device {
       return { view: `ViewManagerAdapter_${full}${app ? `_${app}` : ''}`, functions }
     }
     if (!name.startsWith('ViewManagerAdapter_') && UIManager.hasViewManagerConfig(name)) return { view: name }
-    if (!this.missing.has(name)) console.warn(`Blood Native: the view ${name} is not in this app.`)
+    if (!this.missing.has(name)) console.warn(`Blood Native: the view ${name} is not in this app.${advice(module)}`)
     this.missing.add(name)
     return null
   }
@@ -54,7 +84,7 @@ export class Phone implements Device {
       const [module, kind, args] = JSON.parse(json)
       const Kind = requireOptionalNativeModule<any>(module)?.[kind]
       if (Kind) return new Kind(...args)
-      console.warn(`Blood Native: ${module}.${kind} is not in this app.`)
+      console.warn(`Blood Native: ${module}.${kind} is not in this app.${advice(module)}`)
     } catch (error) {
       console.warn(`Blood Native: ${json} failed: ${(error as Error).message}`)
     }
@@ -78,7 +108,10 @@ export class Phone implements Device {
 
   measured(event: Measured): void {
     this.insets = event.insets
-    if (event.frame && event.frame.width > 0) this.frame = event.frame
+    if (!event.frame || event.frame.width <= 0) return
+    this.frame = event.frame
+    this.memory.windowHeight = Dimensions.get('window').height
+    this.memory.measured = { insets: event.insets, frame: event.frame }
   }
 
   write(input: Writer): void {
@@ -97,6 +130,7 @@ export class Phone implements Device {
     input.num(this.keyboard)
     input.word(this.calm ? 1 : 0)
     input.word(Number.parseInt(String(Platform.Version), 10) || 0)
+    input.word(I18nManager.isRTL ? 1 : 0)
   }
 
   watch(changed: () => void): void {

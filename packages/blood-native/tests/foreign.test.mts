@@ -20,7 +20,7 @@ pub struct State {
 }
 
 @derive(Eq)
-pub enum Msg { Next, Zoom, Said(str), Missing, Leave, Play, Loop, Full, Fly, Typo }
+pub enum Msg { Next, Zoom, Said(str), Missing, Leave, Play, Loop, Full, Fly, Typo, Roll }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
@@ -34,6 +34,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Full => cmds.view_call("page/clip", "enterFullscreen", "[7]")
         .Fly => cmds.view_call("page/map", "animateToRegion", "[{\\"latitude\\":41},500]")
         .Typo => cmds.view_call("page/clip", "player.pley", "[]")
+        .Roll => cmds.call("ExpoDice", "roll", "[]")
     }
 }
 
@@ -67,6 +68,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         v.button("full", "Full", .Full, native.Style {})
         v.button("fly", "Fly", .Fly, native.Style {})
         v.button("typo", "Typo", .Typo, native.Style {})
+        v.button("roll", "Roll", .Roll, native.Style {})
     }
 }
 `
@@ -82,6 +84,7 @@ interface Player {
 const players: Player[] = []
 const fullscreen: unknown[] = []
 const warnings: string[] = []
+const rebuild = 'If it comes from a package, add the package and build the app again: a reload is not enough.'
 
 const expo = {
   __expo_app_identifier__: undefined as string | undefined,
@@ -179,7 +182,34 @@ test('a name the app does not have draws an empty view and says so once', async 
   assert.ok(app.says('Not in this app'))
   app.reload(source)
   await app.tap('Zoom')
-  assert.deepEqual(warnings, ['Blood Native: the view ViewManagerAdapter_ExpoVideo is not in this app.', 'Blood Native: the view NoSuchView is not in this app.'])
+  assert.deepEqual(warnings, ['Blood Native: the view ViewManagerAdapter_ExpoVideo is not in this app.', `Blood Native: the view NoSuchView is not in this app. ${rebuild}`])
+})
+
+test('a module the app does not have names itself and the rebuild, and the screen keeps working', async () => {
+  await start()
+  warnings.length = 0
+  await app.tap('Roll')
+  assert.deepEqual(warnings, [`Blood Native: ExpoDice.roll failed: ExpoDice.roll is not in this app. ${rebuild}`])
+  const { zoom } = named('RNMapsMapView')!.props
+  await app.tap('Zoom')
+  assert.equal(named('RNMapsMapView')!.props.zoom, (zoom as number) + 1)
+  assert.equal(warnings.length, 1)
+})
+
+test('a missing class or view says to build again only when its module is missing', async () => {
+  const { Phone } = await import('../src/phone.ts')
+  const { Services } = await import('../src/services.ts')
+  const phone = new Phone(new Services())
+  warnings.length = 0
+  assert.equal(phone.object('["ExpoAudio","AudioPlayer",[]]'), null)
+  assert.equal(phone.object('["ExpoVideo","NoSuchClass",[]]'), null)
+  assert.equal(phone.view('ExpoVideo.NoSuchView'), null)
+  assert.equal(phone.view('ExpoVideo.NoSuchView'), null)
+  assert.deepEqual(warnings, [
+    `Blood Native: ExpoAudio.AudioPlayer is not in this app. ${rebuild}`,
+    'Blood Native: ExpoVideo.NoSuchClass is not in this app.',
+    'Blood Native: the view ExpoVideo.NoSuchView is not in this app.',
+  ])
 })
 
 test('an event the app asked for arrives with its data, another one does not', async () => {

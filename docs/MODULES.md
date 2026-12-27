@@ -86,7 +86,7 @@ The generated `BatteryLevelResult` and `BatteryChangesResult` each have four cas
 | Case | Meaning |
 | --- | --- |
 | `.Ok(value)` | A typed value. Check domain constraints such as the range of a battery reading in the app. |
-| `.Missing` | The host reported status 404, for example when the module is absent. |
+| `.Missing` | The host reported status 404, for example when the module is absent. If you add its package, build the app again. A reload is not enough. |
 | `.Failed(reason)` | The host reported another failure. Avoid displaying sensitive details. |
 | `.Invalid` | An otherwise successful response could not be decoded. |
 

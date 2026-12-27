@@ -2,6 +2,8 @@
 
 Run `blood-native web` and open [the timeline](http://localhost:4800/?inspect) on the default port. For another port, add `?inspect` to the preview URL. The panel sits beside the phone or below it on narrow screens. It only opens in a live preview.
 
+Pick 100%, 150% or 200% under Text size to check the app with larger phone text. Text and fields grow and `v.env.font_scale` follows, on the same screen with the same state. The navigation titles and tab labels that the preview draws itself keep their size. Reloading the page goes back to 100%.
+
 Each bar splits one step into engine and host time. The longest step sets the scale. A very fast step can round to zero. Above the bars, the panel shows step times in milliseconds: the sample count, median and p95 for engine and host.
 
 ```text
@@ -41,7 +43,7 @@ History starts disabled. Each call to `profile` clears history and sets a limit 
 
 ## Check a live reload
 
-Tap **More** in the counter, edit its label and save. The number should survive if the updated app can decode the previous state. Check `bloodNative.stats.reload` on the web or `stats()?.reload` on the phone.
+Tap **More** in the counter, edit its label and save. The number should survive if the updated app can decode the previous state. A `v.list` or `v.feed` under the same path also returns to its first visible row. If the list got shorter and no longer has that place, it stops at its end. A `v.scroll` starts at its top. Check `bloodNative.stats.reload` on the web or `stats()?.reload` on the phone.
 
 | Outcome | Meaning |
 | --- | --- |

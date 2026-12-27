@@ -152,7 +152,13 @@ People can't select a text, unless its style says `selectable: true`. Then holdi
 v.text("order", "Order 1042", native.Style { font_size: 15.0, selectable: true })
 ```
 
-`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height, `reduce_motion` and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
+`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height, `reduce_motion`, `rtl` and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
+
+`v.env.rtl` is true when the layout runs right to left, so a back arrow knows which way to point. On a phone it is React Native's `I18nManager.isRTL`, which changes after the app reloads. An iPhone app only runs right to left if it lists such a language or forces it. In the browser it is the direction of the page, which `document.documentElement.dir = 'rtl'` sets.
+
+Blood Native turns nothing around itself: `move_x` and the `x` of a drag still grow to the right. On a phone running right to left, React Native starts rows at the right and swaps `left` and `right` styles.
+
+`Test.open_in` with `Env { rtl: true }` opens a screen right to left.
 
 ## Style
 
@@ -225,6 +231,19 @@ v.row("rating", native.Style { gap: 4.0 }) { v =>
 ```
 
 If there is a button, a field, a switch or something that scrolls inside, the views inside are read one by one, so nobody loses the button. Then put the label on a smaller view.
+
+`v.value` says how far along a slider or a download is. Give the view a label too, so that a screen reader stops at it, and the role `.Progress`:
+
+```blood
+v.row("volume", native.Style { height: 8.0, radius: 4.0, background: CARD }) { v =>
+    v.label("Volume")
+    v.role(.Progress)
+    v.value(native.Value { now: 30, text: "30 percent" })
+    v.space("level", native.Style { width_pct: 30.0, radius: 4.0, background: BLOOD })
+}
+```
+
+Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. A phone accepts signed 32-bit values. Larger bounds shift to start at zero, and wider ranges scale proportionally. The browser keeps the original bounds when both fit within JavaScript’s safe integer range. For a download, set `text` to the exact byte count if it matters.
 
 ## Drags
 
@@ -506,6 +525,8 @@ The browser's tab shows the `name` and the `icon` from `app.json`, also after `b
 
 The browser preview draws the whole phone smaller when the window is too low for it. `v.env.width` and `v.env.height` stay the same.
 
+To check larger phone text in the browser, open the preview with `?inspect` and pick a size under Text size. See [DEVTOOLS.md](DEVTOOLS.md).
+
 If a request works on a phone but the browser preview says `Failed to fetch`, check the browser console for a CORS error. The browser can read a response from another origin only if the server allows it. If you control the server, configure it to allow the preview's origin with `Access-Control-Allow-Origin`. You can also try the request on a phone or in a simulator.
 
 Things that just happen are commands. `on` gives them to `cmds`:
@@ -630,7 +651,7 @@ Any Expo module can be called by name. Install it as usual (`npx expo install ex
 v.call("power", "ExpoBattery", "getBatteryLevelAsync", "[]") { move r => .Power(r.body.clone()) }
 ```
 
-`r.body` is the answer as JSON. The native name is the one in the package's `requireNativeModule` call. If the app doesn't have the module, `r.ok` is `false` and `r.body` says so. `cmds.call` does the same when you don't need the answer. `cmds.copy_text` needs `expo-clipboard`.
+`r.body` is the answer as JSON. The native name is the one in the package's `requireNativeModule` call. If the app doesn't have the module, `r.ok` is `false` and `r.body` names what is missing. A package has to be in the app when it is built, so after you add one, build the app again. A reload is not enough. `cmds.call` does the same when you don't need the answer. `cmds.copy_text` needs `expo-clipboard`.
 
 For anything else, add a module of your own in JavaScript. Make `index.js`, and set `"main": "index.js"` in `package.json`:
 
@@ -715,7 +736,7 @@ cmds.view_call("nav/page/clip", "player.play", "[]")
 cmds.view_call("nav/page/clip", "player.loop", "[true]")
 ```
 
-If the app doesn't have the view, an empty one takes its place and the terminal says so. `v.on_event("onMissing")` tells the app, so that it can draw something else. The browser preview has no native views and shows a box with the name.
+If the app doesn't have the view, an empty one takes its place and the terminal says so. As with a module, a new package needs a new build. `v.on_event("onMissing")` tells the app, so that it can draw something else. The browser preview has no native views and shows a box with the name.
 
 In a test, you send the events:
 
@@ -761,11 +782,11 @@ Saves are written to a second file before replacing the saved file. An interrupt
 
 A save waits for a moment, so that many in a row are written once. When the app goes to the background it is written right away, also one from the message of `v.on_leave`.
 
-`@derive(std.Json)` on `State` is for hot reload. It lets the app keep its state when you save a file.
+`@derive(std.Json)` on `State` is for hot reload. It lets the app keep its state when you save a file, and its lists and feeds return to the row they showed.
 
 ## Tests
 
-[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace.
+[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values.
 
 Tests run on your computer, in Blood, against the real view tree. `blood-native test` runs them.
 
@@ -779,7 +800,7 @@ test "adding a person" {
 
 | Call | What it does |
 | --- | --- |
-| `tap`, `press`, `release` | Touch the view at a path |
+| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it and `press_problem` names the blocker |
 | `hold` | Press the view at a path long enough for a long press, and lift |
 | `press_with`, `release_with` | The same with one of several fingers, by number |
 | `drag(path, x, y, ms)` | Move a finger over a view and lift it |
