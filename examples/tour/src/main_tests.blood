@@ -421,3 +421,18 @@ test "the sheet shrinks again after the Android keyboard hides, keeps the name, 
     assert ios.screen.commands.len() == 0
     assert ios.text("nav/sheet/page/title") == "Hello, Ada"
 }
+
+test "the back arrow points the way the layout runs" {
+    for platform in [native.Platform.Ios, .Android] {
+        for rtl in [false, true] {
+            let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform, rtl }, draw, on)
+            t.reply("fonts", 200, "")
+            t.tap("nav/home/cover/start")
+            t.tap("nav/home/page/4")
+            let points = if rtl { "M4 12h16M14 6l6 6-6 6" } else { "M20 12H4M10 6l-6 6 6 6" }
+            assert t.prop("nav/page/page/stage/back/line", "d") == points
+            t.tap("nav/page/page/deeper")
+            assert t.prop("nav/deep2/page/stage/back/line", "d") == points
+        }
+    }
+}

@@ -3,6 +3,7 @@ type Listener = (...values: any[]) => unknown
 interface Fake {
   os: string
   dark: boolean
+  rtl: boolean
   width: number
   height: number
   bar?: string
@@ -18,7 +19,7 @@ interface Fake {
 }
 
 const listeners: Fake['listeners'] = { change: [], appearance: [], keyboard: {}, accessibility: {}, back: [], state: [], url: [] }
-export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [], reduceMotion: async () => false }
+export const fake: Fake = { os: 'ios', dark: false, rtl: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [], reduceMotion: async () => false }
 const subscribe = (list: Listener[], listener: Listener) => {
   list.push(listener)
   return { remove: () => void list.splice(list.indexOf(listener), 1) }
@@ -34,6 +35,11 @@ export const Platform = {
 export const Dimensions = {
   get: () => ({ width: fake.width, height: fake.height, fontScale: 1 }),
   addEventListener: (_: string, listener: Listener) => subscribe(listeners.change, listener),
+}
+export const I18nManager = {
+  get isRTL() {
+    return fake.rtl
+  },
 }
 export const PixelRatio = { get: () => 3 }
 export const Appearance = {

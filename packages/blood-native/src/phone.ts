@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo'
-import { AccessibilityInfo, Appearance, BackHandler, Dimensions, Image, Keyboard, PixelRatio, Platform, UIManager } from 'react-native'
+import { AccessibilityInfo, Appearance, BackHandler, Dimensions, I18nManager, Image, Keyboard, PixelRatio, Platform, UIManager } from 'react-native'
 import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } from './device'
 import type { Services } from './services'
 import type { Writer } from './wire'
@@ -97,6 +97,7 @@ export class Phone implements Device {
     input.num(this.keyboard)
     input.word(this.calm ? 1 : 0)
     input.word(Number.parseInt(String(Platform.Version), 10) || 0)
+    input.word(I18nManager.isRTL ? 1 : 0)
   }
 
   watch(changed: () => void): void {
