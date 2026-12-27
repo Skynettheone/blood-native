@@ -3,6 +3,7 @@ namespace app
 @derive(Eq, std.Json)
 pub struct State {
     camera: Lens = .Check
+    scanner: Scanner = Scanner {}
     swift_ui: bool = false
     person: str = ""
     blood_type: str = ""
@@ -44,6 +45,8 @@ pub struct State {
 pub enum Msg {
     LensState(Lens)
     CameraSettings
+    Scan(bool)
+    Code(str)
     Person(str)
     BloodType(str)
     ShowType(bool)
@@ -100,7 +103,16 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Navigate(request) => { cmds.call("liquid", "navigate", "[$request]") }
         .Liquid(data) => { s.surface = move data }
         .CameraSettings => { cmds.call("cameraSettings", "open", "[]") }
-        .LensState(lens) => { if s.open == CAMERA { s.camera = lens } }
+        .LensState(lens) => {
+            if s.open != CAMERA { return }
+            if s.camera.previews() && lens.previews() { s.scanner.stop() } else { s.scanner = Scanner {} }
+            s.camera = lens
+        }
+        .Scan(on) => {
+            if !s.camera.previews() { return }
+            if on { s.scanner = Scanner { mode: .Listening } } else { s.scanner.stop() }
+        }
+        .Code(body) => { s.scanner.hear(body) }
         .Person(name) => { s.person = move name }
         .BloodType(value) => {
             if value.is_empty() || valid_type(value) { s.blood_type = move value }
@@ -153,6 +165,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.entered = true
             s.phase = 0
             s.camera = .Check
+            s.scanner = Scanner {}
             s.open = page
             s.depth = 1
             s.playing = false
@@ -161,6 +174,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         }
         .Close => {
             s.camera = .Check
+            s.scanner = Scanner {}
             s.surface = ""
             if s.depth > 1 && (s.open != TABS || s.tab == 2) { s.depth -= 1 } else { s.open = -1 }
         }
@@ -200,7 +214,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         }
         .Leave => {
             s.left = cmds.time()
-            if s.open == CAMERA { s.camera = .Paused }
+            if s.open == CAMERA {
+                s.camera = .Paused
+                s.scanner = Scanner {}
+            }
         }
         .Return => {
             if s.camera is .Paused { s.camera = .Recheck }

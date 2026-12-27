@@ -363,6 +363,75 @@ test "a missing camera module says so and asks for nothing" {
     assert t.called("ExpoCamera", "getCameraPermissionsAsync") == ""
 }
 
+priv fn scanner_page(platform: native.Platform) -> native.Test<State, Msg> {
+    let t = camera_page(platform)
+    t.reply("ExpoCamera", 200, "{\"granted\":true}")
+    t
+}
+
+priv const CODE: str = "{\"type\":\"qr\",\"data\":\"https://example.com/made-up\",\"bounds\":{}}"
+
+test "the camera preview listens for a code only when asked, and takes one" {
+    let path = "nav/page/page"
+    for platform in [native.Platform.Ios, .Android] {
+        let t = scanner_page(platform)
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == ""
+        assert t.prop("$path/preview", "barcodeScannerSettings") == ""
+        assert t.prop("$path/preview", "onBarcodeScanned") == ""
+        t.tap("$path/scan")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == "true"
+        assert t.prop("$path/preview", "barcodeScannerSettings").contains("qr")
+        assert t.prop("$path/preview", "onBarcodeScanned") == "true"
+        t.view_event("$path/preview", "onBarcodeScanned", "not json")
+        t.view_event("$path/preview", "onBarcodeScanned", "{\"type\":\"qr\"}")
+        t.view_event("$path/preview", "onBarcodeScanned", "{\"data\":\"\"}")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == "true"
+        t.view_event("$path/preview", "onBarcodeScanned", CODE)
+        assert t.text("$path/code") == "https://example.com/made-up"
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == "false"
+        assert t.prop("$path/preview", "barcodeScannerSettings") == ""
+        assert t.prop("$path/preview", "onBarcodeScanned") == ""
+        t.tap("$path/scan")
+        assert t.text("$path/code") == "Point the camera at a QR code."
+        assert t.prop("$path/preview", "onBarcodeScanned") == "true"
+        t.tap("$path/scan")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == "false"
+        assert !t.has("$path/code")
+    }
+}
+
+test "leaving, going to the background or flipping stops the scanner" {
+    let path = "nav/page/page"
+    for platform in [native.Platform.Ios, .Android] {
+        let t = scanner_page(platform)
+        t.tap("$path/scan")
+        t.tap("$path/flip")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == "false"
+        assert t.prop("$path/preview", "onBarcodeScanned") == ""
+        t.tap("$path/scan")
+        t.leave()
+        assert !t.has("$path/preview")
+        t.come_back()
+        t.reply("ExpoCamera", 200, "{\"granted\":true}")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == ""
+        assert t.prop("$path/preview", "onBarcodeScanned") == ""
+        assert !t.has("$path/code")
+        t.tap("$path/scan")
+        t.view_event("$path/preview", "onBarcodeScanned", CODE)
+        t.back()
+        t.tap("nav/home/page/14")
+        t.reply("ExpoCamera", 200, "{\"granted\":true}")
+        assert !t.has("$path/code")
+        assert t.prop("$path/preview", "barcodeScannerEnabled") == ""
+        t.tap("$path/scan")
+        t.leave()
+        t.come_back()
+        t.reply("ExpoCamera", 200, "{\"granted\":false}")
+        assert !t.has("$path/preview")
+        assert !t.has("$path/scan")
+    }
+}
+
 test "a camera preview the app was built without says so" {
     let path = "nav/page/page"
     let t = camera_page(.Ios)
