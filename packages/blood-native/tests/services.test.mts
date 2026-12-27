@@ -63,7 +63,7 @@ test('an Expo module sends events the same way', (t) => {
 test('a missing module, or one without events, answers once', () => {
   const services = new Services()
   services.add('dice', { roll: () => 4 })
-  for (const [name, advice] of [['ghost', `. ${rebuild}`], ['dice', '']]) {
+  for (const [name, advice] of [['ghost', `. ${rebuild}`], ['dice', ''], ['haptics', '']]) {
     const { answers, stop } = listen(services, name, 'beat')
     assert.deepEqual(answers, [[false, 404, `${name}.addListener is not in this app${advice}`]])
     assert.equal(stop, undefined)
@@ -74,12 +74,13 @@ test('a call to a missing module says to build again, a missing method of a modu
   const services = new Services()
   services.add('dice', { roll: () => 4 })
   const answers: unknown[][] = []
-  for (const [module, method] of [['ExpoCamera', 'getCameraPermissionsAsync'], ['dice', 'throw']]) {
+  for (const [module, method] of [['ExpoCamera', 'getCameraPermissionsAsync'], ['dice', 'throw'], ['haptics', 'throw']]) {
     services.call(module, method, '[]', (...answer) => void answers.push(answer))
   }
   assert.deepEqual(answers, [
     [false, 404, `ExpoCamera.getCameraPermissionsAsync is not in this app. ${rebuild}`],
     [false, 404, 'dice.throw is not in this app'],
+    [false, 404, 'haptics.throw is not in this app'],
   ])
 })
 

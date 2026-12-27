@@ -197,7 +197,7 @@ export class Services extends Modules {
   constructor() {
     super({
       name: 'this app',
-      advice: rebuild,
+      advice: (module) => Object.hasOwn(builtIn, module) ? '' : rebuild,
       builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
       find: (module) => events[module] ?? requireOptionalNativeModule<any>(module),
     })
