@@ -3,7 +3,7 @@ import { CompiledEngine, type CompiledApp } from '../src/engine'
 import { Host } from '../src/host'
 import { checkedLimit } from '../src/profile'
 import { ReloadState } from '../src/reload'
-import { Browser } from './browser'
+import { Browser, textSize } from './browser'
 import { DomFabric } from './dom'
 
 export { services } from './browser'
@@ -101,7 +101,7 @@ Object.assign(globalThis, {
 start()
 
 if (document.documentElement.dataset.live !== undefined) {
-  if (new URLSearchParams(location.search).has('inspect')) inspect(history, profile, () => generation)
+  if (new URLSearchParams(location.search).has('inspect')) inspect(history, profile, () => generation, textSize)
   const events = new EventSource('events')
   events.onmessage = () => void start()
   events.addEventListener('pictures', (event) => {

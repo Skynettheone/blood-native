@@ -2,6 +2,8 @@
 
 Run `blood-native web` and open [the timeline](http://localhost:4800/?inspect) on the default port. For another port, add `?inspect` to the preview URL. The panel sits beside the phone or below it on narrow screens. It only opens in a live preview.
 
+Pick 100%, 150% or 200% under Text size to check the app with larger phone text. Text and fields grow and `v.env.font_scale` follows, on the same screen with the same state. The navigation titles and tab labels that the preview draws itself keep their size. Reloading the page goes back to 100%.
+
 Each bar splits one step into engine and host time. The longest step sets the scale. A very fast step can round to zero. Above the bars, the panel shows step times in milliseconds: the sample count, median and p95 for engine and host.
 
 ```text
