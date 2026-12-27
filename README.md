@@ -235,7 +235,7 @@ While you develop, your code runs as JavaScript, and an update takes two to thre
 
 Blood compares two versions of your screen and sends a short list of operations. A small host passes them to Fabric.
 
-Expo Go can't load your machine code, and its JavaScript engine has no WebAssembly. So in development your code becomes JavaScript. A release build uses the machine code. [The whole story](docs/ARCHITECTURE.md)
+Expo Go can't load your machine code, and its JavaScript engine has no WebAssembly. So in development your code becomes JavaScript. A release build uses the machine code. [The whole story](docs/ARCHITECTURE.md) · [How I built it](https://erkamyaman.dev/posts/how-i-built-blood-native/)
 
 <details>
 <summary>Commands</summary>
