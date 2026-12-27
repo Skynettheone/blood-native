@@ -4,26 +4,46 @@ import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } 
 import type { Services } from './services'
 import type { Writer } from './wire'
 
-function firstInsets(): Insets {
+export interface Memory {
+  measured?: Measured
+}
+
+function initialMetrics(): Measured | undefined {
   try {
     const { initialWindowMetrics } = require('react-native-safe-area-context')
-    if (initialWindowMetrics?.insets) return initialWindowMetrics.insets
+    if (initialWindowMetrics?.insets) return initialWindowMetrics
   } catch {}
-  return { top: 0, right: 0, bottom: 0, left: 0 }
+}
+
+function fitsWindow(metrics: Measured): boolean {
+  const { frame } = metrics
+  return frame !== undefined && Math.abs(frame.width - Dimensions.get('window').width) <= 1
+}
+
+function firstMetrics({ measured }: Memory): Measured {
+  const known = [measured, initialMetrics()].filter((metrics) => metrics !== undefined)
+  return known.find(fitsWindow) ?? { insets: known[0]?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 } }
 }
 
 export class Phone implements Device {
   readonly android = Platform.OS === 'android'
-  private insets = firstInsets()
+  private insets: Insets
   private keyboard = 0
   private calm = false
   private calmVersion = 0
-  private frame: { width: number; height: number } | null = null
+  private frame: { width: number; height: number } | null
   private subscriptions: Subscription[] = []
   private readonly missing = new Set<string>()
   assets: Record<string, number> = {}
 
-  constructor(private readonly services: Services) {}
+  constructor(
+    private readonly services: Services,
+    private readonly memory: Memory = {},
+  ) {
+    const { insets, frame } = firstMetrics(memory)
+    this.insets = insets
+    this.frame = frame ?? null
+  }
 
   asset(name: string): unknown {
     const id = this.assets[name]
@@ -78,7 +98,9 @@ export class Phone implements Device {
 
   measured(event: Measured): void {
     this.insets = event.insets
-    if (event.frame && event.frame.width > 0) this.frame = event.frame
+    if (!event.frame || event.frame.width <= 0) return
+    this.frame = event.frame
+    this.memory.measured = { insets: event.insets, frame: event.frame }
   }
 
   write(input: Writer): void {
