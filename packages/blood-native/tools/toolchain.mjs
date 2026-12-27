@@ -28,6 +28,10 @@ export function findBlood() {
   return blood
 }
 
+export function bloodEnvironment(version, env = process.env) {
+  return { BLOOD_TOOLCHAIN: version, BLOOD_TOOLCHAIN_AUTO: onWindows() ? '0' : '1', ...env }
+}
+
 export function bloodVersion(blood = findBlood()) {
   return execFileSync(blood, ['--version'], { encoding: 'utf8' }).trim()
 }
