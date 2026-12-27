@@ -62,11 +62,10 @@ export class Writer {
     this.length = HEADER
   }
 
-  stamp(): void {
-    const time = Date.now()
+  stamp(time: number, minutes: number): void {
     this.words[0] = time % 0x100000000
     this.words[1] = Math.floor(time / 0x100000000)
-    this.words[2] = -new Date(time).getTimezoneOffset()
+    this.words[2] = minutes
   }
 
   word(value: number): void {

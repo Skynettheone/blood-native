@@ -116,6 +116,7 @@ pub struct View<Msg> {
     goals: Vec<Goal> = []
     now: i64 = 0
     offset: i64 = 0
+    zone: Vec<ZoneChange> = []
 }
 
 pub fn View.new<Msg>() -> View<Msg> { View<Msg> { tree: Tree { text: std.bytes.Bytes.new() } } }
@@ -160,7 +161,7 @@ pub fn View.time<Msg>(v: View<Msg>) -> i64 { v.now }
 
 pub fn View.clock<Msg>(v: View<Msg>) -> Clock { Clock.at(v.now, v.offset) }
 
-pub fn View.clock_at<Msg>(v: View<Msg>, ms: i64) -> Clock { Clock.at(ms, v.offset) }
+pub fn View.clock_at<Msg>(v: View<Msg>, ms: i64) -> Clock { Clock.at(ms, zone_minutes(v.zone, ms, v.offset)) }
 
 @derive(Copy, Eq)
 pub enum StatusBar { Auto, Light, Dark }

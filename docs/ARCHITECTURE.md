@@ -16,7 +16,7 @@ Fabric, Yoga, iOS and Android views
 
 Everything that happens reaches Blood through one function, `bn_step(input) -> output`. Both sides are lists of 32-bit words.
 
-1. The phone reports something: a touch, a scroll, typed text, a timer, an answer from a module. The host writes it into the input with the time and the time zone.
+1. The phone reports something: a touch, a scroll, typed text, a timer, an answer from a module. The host writes it into the input with the time and the time zone. In the first step, and when the zone's offset changes, it adds a list of the days the clocks turn, from ten years back to two years ahead. An older time takes the offset of the same season in the first year of the list, a later one the last offset known.
 2. Blood finds the view it belongs to and the message that view declared, and calls `on`. Commands from `on` are kept for step 5.
 3. If anything changed, Blood calls `draw`, which fills a new tree of views.
 4. The new tree is compared with the last one. Views match by path and native type. The result is a list of creates, clones and drops, children before parents, with one commit at the end. No change means no commit.

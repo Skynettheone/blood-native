@@ -10,6 +10,7 @@ pub const EV_REPLY: u32 = 7
 pub const EV_REDRAW: u32 = 8
 pub const EV_BACK: u32 = 9
 pub const EV_FOREIGN: u32 = 11
+pub const EV_ZONE: u32 = 12
 
 priv const HOLD_DELAY: f32 = 70.0
 priv const HOLD_MIN: f32 = 90.0
@@ -119,6 +120,20 @@ priv fn read_native(mut r: Reader, src: [u8]) -> Native {
     Native { name, slot, n, by, text }
 }
 
+priv fn read_zone(mut src: Reader, input: [u8]) -> Vec<ZoneChange> {
+    let out: Vec<ZoneChange> = []
+    for _ in 0..src.word(input) {
+        let at = src.word(input).to_i64() * 1000
+        out.push(ZoneChange { at, minutes: signed(src.word(input)) })
+    }
+    out
+}
+
+priv fn signed(word: u32) -> i64 {
+    let n = word.to_i64()
+    if n > 0x7FFF_FFFF { n - 0x1_0000_0000 } else { n }
+}
+
 pub fn Runtime.new<S: std.Storable, Msg: std.Clone + std.Storable>(move state: S) -> Runtime<S, Msg> { Runtime<S, Msg> { state: move state, view: View.new<Msg>(), spare: View.new<Msg>() } }
 
 pub fn Runtime.step<S: std.Storable, Msg: std.Clone + std.Storable>(
@@ -131,9 +146,9 @@ pub fn Runtime.step<S: std.Storable, Msg: std.Clone + std.Storable>(
     let src = Reader {}
     let low = src.word(input)
     let high = src.word(input)
-    let shift = src.word(input).to_i64()
+    let shift = src.word(input)
     r.now = high.to_i64() << 32 | low.to_i64()
-    r.offset = if shift > 0x7FFF_FFFF { shift - 0x1_0000_0000 } else { shift }
+    r.offset = signed(shift)
     while src.at + 4 <= input.len {
         let kind = src.word(input)
         if kind == EV_START {
@@ -185,6 +200,9 @@ pub fn Runtime.step<S: std.Storable, Msg: std.Clone + std.Storable>(
             let slot = src.word(input)
             let body = src.str(input)
             r.foreign_event(name, slot, body, draw, on)
+        } else if kind == EV_ZONE {
+            r.view.zone = read_zone(mut src, input)
+            r.dirty = true
         } else {
             break
         }
@@ -935,6 +953,7 @@ priv fn Runtime.probe_view<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
     r.view.springs = std.mem.take(mut r.spare.springs)
     r.view.inputs = std.mem.take(mut r.spare.inputs)
     r.view.names = std.mem.take(mut r.spare.names)
+    r.view.zone = std.mem.take(mut r.spare.zone)
     r.view.tab_bars = std.mem.take(mut r.spare.tab_bars)
     reply
 }
@@ -944,6 +963,7 @@ priv fn Runtime.lend<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runt
     r.spare.springs = std.mem.take(mut r.view.springs)
     r.spare.inputs = std.mem.take(mut r.view.inputs)
     r.spare.names = std.mem.take(mut r.view.names)
+    r.spare.zone = std.mem.take(mut r.view.zone)
     r.spare.tab_bars = std.mem.take(mut r.view.tab_bars)
     r.spare.now = r.now
     r.spare.offset = r.offset

@@ -692,6 +692,46 @@ test "the clock follows the device" {
     assert leap.month == 2 && leap.day == 29 && leap.hour == 15 && leap.weekday is .Thursday
 }
 
+@derive(std.Json)
+struct Diary { saved: Vec<i64> = [] }
+
+@derive(Eq)
+enum DiaryMsg { Now }
+
+priv fn draw_diary(s: Diary, mut v: View<DiaryMsg>) {
+    let now = v.clock()
+    v.text("now", "${now.hour}:${now.minute}", Style {})
+    for i in 0..s.saved.len() {
+        let c = v.clock_at(s.saved[i])
+        v.text("$i", "${c.month}/${c.day} ${c.hour}:${c.minute}", Style {})
+    }
+}
+
+priv fn on_diary(mut s: Diary, move _: DiaryMsg, mut cmds: Cmds<DiaryMsg>) {}
+
+test "a saved time has the offset of its own day" {
+    let spring: i64 = 1_774_746_000_000
+    let autumn: i64 = 1_792_890_000_000
+    let ten_years_back: i64 = 1_465_984_800_000
+    let june: i64 = 1_781_517_600_000
+    let long_ago: i64 = 773_920_800_000
+    let t = Test.open<Diary, DiaryMsg>(Diary { saved: [spring - 1, spring, june, autumn - 1, autumn, ten_years_back, long_ago] }, draw_diary, on_diary)
+    assert t.text("2") == "6/15 10:0"
+    let berlin: Vec<ZoneChange> = [ZoneChange { at: 1_743_296_400_000, minutes: 120 }, ZoneChange { at: 1_761_440_400_000, minutes: 60 }, ZoneChange { at: spring, minutes: 120 }, ZoneChange { at: autumn, minutes: 60 }]
+    t.set_zone(move berlin)
+    assert t.text("now") == "10:0"
+    assert t.text("0") == "3/29 1:59"
+    assert t.text("1") == "3/29 3:0"
+    assert t.text("2") == "6/15 12:0"
+    assert t.text("3") == "10/25 2:59"
+    assert t.text("4") == "10/25 2:0"
+    assert t.text("5") == "6/15 12:0"
+    assert t.text("6") == "7/11 12:0"
+    t.set_zone([ZoneChange { at: 0, minutes: -210 }])
+    assert t.text("now") == "5:30"
+    assert t.text("2") == "6/15 6:30"
+}
+
 priv fn draw_sides(_: Form, mut v: View<FormMsg>) {
     v.list("own", 3, 50.0, Style { padding: 1.0, padding_x: 2.0, padding_left: 20.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }
     v.list("one", 3, 50.0, Style { padding_x: 2.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }
