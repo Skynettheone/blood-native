@@ -50,3 +50,14 @@ test('a badge comes with the number and goes with it', async () => {
   for (let more = 0; more < 9; more++) await app.tap('Add one')
   assert.equal('badgeValue' in bar().children[0].props, false)
 })
+
+test('a report that arrives after a newer one leaves the newer tab open', async () => {
+  const toggle = app.node((node) => /Switch$/.test(node.view))!
+  app.fabric.send(toggle, 'topChange', { value: false })
+  await wait(20)
+  await pick('rows', 6)
+  const commits = app.fabric.commits.length
+  await pick('count', 5)
+  assert.deepEqual(asked(), { selectedScreenKey: 'rows', baseProvenance: 6 })
+  assert.equal(app.fabric.commits.length, commits)
+})

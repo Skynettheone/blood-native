@@ -195,7 +195,10 @@ pub fn View.keep_tab_bars<Msg>(mut v: View<Msg>) {
     for i in 0..v.tab_bars.len() {
         let id = v.tab_bars[i].id
         let slot = v.tree.nodes[v.tree.find(id).to_u64()].slot
-        if slot != v.tab_bars[i].slot { v.rewind(id) }
+        if slot != v.tab_bars[i].slot {
+            v.rewind(id)
+            v.tab_bars[i].moves = 0
+        }
         v.tab_bars[i].slot = slot
     }
 }
@@ -214,7 +217,9 @@ pub fn Runtime.tab_moved<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: 
     if at == NONE { return }
     let id = r.view.tree.nodes[at.to_u64()].id
     let bar = r.view.tab_bar(id)
-    r.view.tab_bars[bar].moves = e.n[0].to_u32()
+    let moves = e.n[0].to_u32()
+    if moves < r.view.tab_bars[bar].moves { return }
+    r.view.tab_bars[bar].moves = moves
     if e.by == "programmatic-js" { return }
     let tab = r.view.tree.find(id.child(e.text))
     if tab != NONE {

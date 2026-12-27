@@ -14,6 +14,7 @@ struct Places {
     look: Presentation = .Push
     extra: bool = true
     name: str = ""
+    backs: u32 = 0
     badge: str = ""
     tint: Color = Color { argb: 0 }
     bar: Color = Color { argb: 0 }
@@ -68,7 +69,10 @@ priv fn on_places(mut s: Places, move msg: PlaceMsg, mut cmds: Cmds<PlaceMsg>) {
             if !s.locked { s.at = place }
         }
         .Deeper => { s.deep = true }
-        .Shallower => { s.deep = false }
+        .Shallower => {
+            s.backs += 1
+            s.deep = false
+        }
         .Named(t) => { s.name = move t }
         .Top => cmds.scroll_to("tabs/home/page", 0.0)
     }
@@ -127,6 +131,79 @@ test "a tap on the open tab sends its message again" {
     t.open_tab("tabs/home")
     assert t.app.state.shown == 2
     assert t.app.state.at is .Home
+}
+
+test "a report that arrives after a newer one is ignored" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = places(platform, Places { deep: true })
+        t.tab_moved("tabs/me", 2, "user")
+        let commits = t.screen.commits
+        t.tab_moved("tabs/list", 1, "user")
+        assert t.app.state.at is .Me
+        assert t.app.state.shown == 1
+        assert t.screen.commits == commits
+        assert t.prop("tabs", "navStateRequest") == asks("me", 2)
+        t.back()
+        assert !t.app.state.deep
+        assert t.app.state.backs == 1
+        assert t.app.state.at is .Me
+    }
+}
+
+test "a late report of our own change does not lower the count" {
+    let t = places(.Ios, Places {})
+    t.tab_moved("tabs/me", 2, "user")
+    t.tab_moved("tabs/home", 1, "programmatic-js")
+    t.redraw()
+    assert t.prop("tabs", "navStateRequest") == asks("me", 2)
+    t.tab_moved("tabs/list", 2, "user")
+    assert t.app.state.at is .List
+}
+
+priv fn draw_hiding(s: Places, mut v: View<PlaceMsg>) {
+    if !s.extra { return }
+    v.tabs("tabs", Tabs {}) { v =>
+        v.tab("home", Tab { title: "Home" }, s.at is .Home, .Show(.Home)) { v => v.text("t", "Home", Style {}) }
+        v.tab("list", Tab { title: "List" }, s.at is .List, .Show(.List)) { v => v.text("t", "List", Style {}) }
+    }
+}
+
+test "a bar that is shown again counts from the start" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Places, PlaceMsg>(Places {}, Env { platform }, draw_hiding, on_places)
+        t.tab_moved("tabs/list", 5, "user")
+        t.app.state.extra = false
+        t.redraw()
+        t.app.state.extra = true
+        t.redraw()
+        assert t.prop("tabs", "navStateRequest") == asks("list", 0)
+        t.tab_moved("tabs/home", 1, "user")
+        assert t.app.state.at is .Home
+        assert t.prop("tabs", "navStateRequest") == asks("home", 1)
+    }
+}
+
+test "a new Android bar counts from the start" {
+    let t = places(.Android, Places {})
+    t.tab_moved("tabs/list", 5, "user")
+    let old = t.slot("tabs")
+    t.app.state.extra = false
+    t.redraw()
+    t.settle()
+    assert t.slot("tabs") != old
+    t.tab_moved("tabs/home", 1, "user")
+    assert t.app.state.at is .Home
+    assert t.prop("tabs", "navStateRequest") == asks("home", 1)
+}
+
+test "a swipe back that the phone cancels brings the screen before it back once" {
+    let t = places(.Ios, Places { at: .Me, deep: true })
+    t.numbers(t.slot("tabs/me/nav/second"), E_NATIVE_DISMISS_CANCELLED, [1.0])
+    assert t.app.state.backs == 1
+    assert t.app.state.at is .Me
+    assert t.app.state.shown == 0
+    assert t.has("tabs/me/nav/first/more")
+    assert !t.has("tabs/me/nav/second")
 }
 
 test "a page is drawn when its tab is first open, and stays" {
