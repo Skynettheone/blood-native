@@ -34,6 +34,14 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         v.label("Volume")
         if !s.muted { v.value(native.Value { now: s.volume, min: -10, text: "\${s.volume} percent" }) }
     }
+    v.row("wide", native.Style {}) { v =>
+        v.label("Wide")
+        v.value(native.Value { now: 0, min: std.i64.MIN, max: std.i64.MAX })
+    }
+    v.row("narrow", native.Style {}) { v =>
+        v.label("Narrow")
+        v.value(native.Value { now: 1152921504606846977, min: 1152921504606846976, max: 1152921504606846977 })
+    }
     v.button("louder", "Louder", .Louder, native.Style {})
     v.button("mute", "Mute", .Mute, native.Style {})
 }
@@ -51,6 +59,9 @@ for (const [os, range, zero] of [['ios', { min: 0, max: 110 }, 10], ['android', 
     fake.os = os
     fake.runnables.main({ rootTag: 1 })
     await wait(20)
+    const rangeOf = (label: string) => app.node(node => node.props.accessibilityLabel === label)!.props.accessibilityValue
+    assert.deepEqual(rangeOf('Wide'), { min: 0, max: 2147483647, now: 1073741824 })
+    assert.deepEqual(rangeOf('Narrow'), { min: 0, max: 1, now: 1 })
     const volume = () => app.node((node) => node.props.accessibilityLabel === 'Volume')!.props
     assert.deepEqual(volume().accessibilityValue, { ...range, now: zero, text: '0 percent' })
     await app.tap('Louder')

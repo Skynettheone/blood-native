@@ -237,7 +237,7 @@ v.row("volume", native.Style { height: 8.0, radius: 4.0, background: CARD }) { v
 }
 ```
 
-Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. For a download, use the percent and not the bytes, because a phone's numbers here end at about two billion.
+Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. A phone accepts signed 32-bit values. Larger bounds shift to start at zero, and wider ranges scale proportionally. For a download, set `text` to the exact byte count if it matters.
 
 ## Drags
 

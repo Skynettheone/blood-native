@@ -200,7 +200,7 @@ test "a screen reader hears the value of a slider" {
 
 test "a range begins at zero on iOS, where React Native leaves out the minimum" {
     let ios = Test.open<Form, FormMsg>(Form { open: 15 }, draw_values, on_form)
-    assert ios.prop("wide", "accessibilityValue") == "{\"min\":0,\"max\":18446744073709551615,\"now\":9223372036854775808}"
+    assert ios.prop("wide", "accessibilityValue") == "{\"min\":0,\"max\":2147483647,\"now\":1073741824}"
     assert ios.prop("largest", "accessibilityValue") == "{\"min\":0,\"max\":1,\"now\":0}"
     assert ios.prop("room", "accessibilityValue") == "{\"min\":0,\"max\":60,\"now\":15}"
     assert ios.prop("empty", "accessibilityValue") == "{\"min\":0,\"max\":1,\"now\":0}"
