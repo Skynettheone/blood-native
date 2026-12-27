@@ -643,7 +643,7 @@ Any Expo module can be called by name. Install it as usual (`npx expo install ex
 v.call("power", "ExpoBattery", "getBatteryLevelAsync", "[]") { move r => .Power(r.body.clone()) }
 ```
 
-`r.body` is the answer as JSON. The native name is the one in the package's `requireNativeModule` call. If the app doesn't have the module, `r.ok` is `false` and `r.body` says so. `cmds.call` does the same when you don't need the answer. `cmds.copy_text` needs `expo-clipboard`.
+`r.body` is the answer as JSON. The native name is the one in the package's `requireNativeModule` call. If the app doesn't have the module, `r.ok` is `false` and `r.body` names what is missing. A package has to be in the app when it is built, so after you add one, build the app again. A reload is not enough. `cmds.call` does the same when you don't need the answer. `cmds.copy_text` needs `expo-clipboard`.
 
 For anything else, add a module of your own in JavaScript. Make `index.js`, and set `"main": "index.js"` in `package.json`:
 
@@ -728,7 +728,7 @@ cmds.view_call("nav/page/clip", "player.play", "[]")
 cmds.view_call("nav/page/clip", "player.loop", "[true]")
 ```
 
-If the app doesn't have the view, an empty one takes its place and the terminal says so. `v.on_event("onMissing")` tells the app, so that it can draw something else. The browser preview has no native views and shows a box with the name.
+If the app doesn't have the view, an empty one takes its place and the terminal says so. As with a module, a new package needs a new build. `v.on_event("onMissing")` tells the app, so that it can draw something else. The browser preview has no native views and shows a box with the name.
 
 In a test, you send the events:
 

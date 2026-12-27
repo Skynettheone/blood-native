@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo'
 import { AccessibilityInfo, Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
-import { Modules, text, type Method, type Module } from './modules'
+import { Modules, rebuild, text, type Method, type Module } from './modules'
 import { loadSaved } from './storage'
 
 const STORE = 'blood-native.json'
@@ -197,6 +197,7 @@ export class Services extends Modules {
   constructor() {
     super({
       name: 'this app',
+      advice: rebuild,
       builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
       find: (module) => events[module] ?? requireOptionalNativeModule<any>(module),
     })

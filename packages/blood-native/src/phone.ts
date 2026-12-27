@@ -1,8 +1,14 @@
 import { requireOptionalNativeModule } from 'expo'
 import { AccessibilityInfo, Appearance, BackHandler, Dimensions, Image, Keyboard, PixelRatio, Platform, UIManager } from 'react-native'
 import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } from './device'
+import { rebuild } from './modules'
 import type { Services } from './services'
 import type { Writer } from './wire'
+
+function advice(module: string): string {
+  if (module.startsWith('ViewManagerAdapter_') || requireOptionalNativeModule(module)) return ''
+  return ` ${rebuild}`
+}
 
 export interface Memory {
   measured?: Measured
@@ -64,7 +70,7 @@ export class Phone implements Device {
       return { view: `ViewManagerAdapter_${full}${app ? `_${app}` : ''}`, functions }
     }
     if (!name.startsWith('ViewManagerAdapter_') && UIManager.hasViewManagerConfig(name)) return { view: name }
-    if (!this.missing.has(name)) console.warn(`Blood Native: the view ${name} is not in this app.`)
+    if (!this.missing.has(name)) console.warn(`Blood Native: the view ${name} is not in this app.${advice(module)}`)
     this.missing.add(name)
     return null
   }
@@ -74,7 +80,7 @@ export class Phone implements Device {
       const [module, kind, args] = JSON.parse(json)
       const Kind = requireOptionalNativeModule<any>(module)?.[kind]
       if (Kind) return new Kind(...args)
-      console.warn(`Blood Native: ${module}.${kind} is not in this app.`)
+      console.warn(`Blood Native: ${module}.${kind} is not in this app.${advice(module)}`)
     } catch (error) {
       console.warn(`Blood Native: ${json} failed: ${(error as Error).message}`)
     }
