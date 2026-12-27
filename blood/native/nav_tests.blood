@@ -324,3 +324,163 @@ test "a keyboard reopen before the next render cancels the pending sheet collaps
     assert t.screen.commands.len() == 1
     assert t.screen.commands[0] == "${t.slot("nav/top")} selectDetent [0]"
 }
+
+@derive(Eq)
+enum SheetPressMsg { Outside, Inside, Done, First, Second, Show }
+struct SheetPressState {
+    shown: bool = true
+    timed: bool = false
+    stacked: bool = false
+    second: bool = false
+    outside: u64 = 0
+    inside: u64 = 0
+}
+priv fn draw_sheet_press(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.stack("nav") { v =>
+        v.screen("home", Screen { title: "Home" }) { v =>
+            v.button("outside", "Outside", .Outside, Style {})
+            v.col("hold", Style {}) { v => v.on_long_press(.Outside) }
+            if s.timed && !s.shown { v.after("show", 100.0, .Show) }
+        }
+        if s.shown {
+            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet }) { v =>
+                v.on_back(.Done)
+                v.button("inside", "Inside", .Inside, Style {})
+                v.col("disabled", Style {}) { v => v.text("label", "Disabled", Style {}) }
+            }
+        }
+        if s.stacked {
+            v.screen("top", Screen { presentation: .Sheet }) { v =>
+                v.on_back(.Done)
+                v.button("inside", "Top", .Inside, Style {})
+            }
+        }
+    }
+}
+priv fn draw_sheet_press_tabs(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.tabs("tabs", Tabs {}) { v =>
+        v.tab("first", Tab { title: "First" }, !s.second, .First) { v => draw_sheet_press(s, mut v) }
+        v.tab("second", Tab { title: "Second" }, s.second, .Second) { v =>
+            v.button("outside", "Second", .Outside, Style {})
+        }
+    }
+}
+priv fn on_sheet_press(mut s: SheetPressState, move msg: SheetPressMsg, mut _: Cmds<SheetPressMsg>) {
+    match move msg {
+        .Outside => { s.outside += 1 }
+        .Inside => { s.inside += 1 }
+        .Done => { if s.stacked { s.stacked = false } else { s.shown = false } }
+        .First => { s.second = false }
+        .Second => { s.second = true }
+        .Show => { s.shown = true }
+    }
+}
+test "test presses respect the active sheet and disabled controls" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 0
+        assert t.press_problem.contains("nav/home/outside")
+        assert t.press_problem.contains("blocked by sheet")
+        assert t.press_problem.contains("Inside")
+        t.tap("nav/sheet/disabled")
+        assert t.app.state.inside == 0
+        assert t.press_problem == ""
+        t.tap("nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.press_problem == ""
+        t.swipe_back("nav/sheet")
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem == ""
+    }
+}
+
+test "only the top sheet accepts presses and blocked fingers do not end another press" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { stacked: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press_with("nav/top/inside", 0)
+        t.press_with("nav/sheet/inside", 1)
+        assert t.press_problem.contains("Top")
+        t.release_with("nav/sheet/inside", 1)
+        assert t.app.state.inside == 0
+        t.release_with("nav/top/inside", 0)
+        assert t.app.state.inside == 1
+        t.swipe_back("nav/top")
+        t.tap("nav/sheet/inside")
+        assert t.app.state.inside == 2
+        t.hold("nav/home/outside")
+        assert t.app.state.outside == 0
+        t.drag("nav/home/outside", 10.0, 0.0, 32.0)
+        assert t.app.state.outside == 0
+        t.swipe_back("nav/sheet")
+        t.tap("nav/home/outside")
+        assert t.app.state.outside == 1
+    }
+}
+
+test "a retained sheet in a closed tab does not block the current tab" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press_tabs, on_sheet_press)
+        t.open_tab("tabs/second")
+        assert t.has("tabs/first/nav/sheet")
+        t.tap("tabs/second/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem == ""
+        t.open_tab("tabs/first")
+        t.tap("tabs/first/nav/home/outside")
+        assert t.app.state.outside == 1
+        assert t.press_problem.contains("blocked by sheet")
+    }
+}
+
+test "a sheet that appears during a press cancels its release" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { shown: false, timed: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press("nav/home/outside")
+        t.wait(100.0)
+        assert t.app.state.shown
+        assert t.press_problem.contains("blocked by sheet")
+        t.release("nav/home/outside")
+        assert t.app.state.outside == 0
+    }
+}
+
+test "a sheet that appears during a press cancels its long press timer" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { shown: false, timed: true }, Env { platform }, draw_sheet_press, on_sheet_press)
+        t.press("nav/home/hold")
+        t.wait(100.0)
+        assert t.app.state.shown
+        assert t.press_problem.contains("blocked by sheet")
+        t.wait(600.0)
+        assert t.app.state.outside == 0
+        t.release("nav/home/hold")
+        assert t.app.state.outside == 0
+    }
+}
+
+priv fn draw_sheet_press_in_drag_container(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.col("outer", Style {}) { v =>
+        v.on_drag { _ => .Outside }
+        draw_sheet_press(s, mut v)
+    }
+}
+
+test "a sheet button remains pressable inside an ancestor drag container" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_sheet_press_in_drag_container, on_sheet_press)
+        t.press("outer/nav/sheet/inside")
+        assert t.app.press.live
+        assert !t.app.grab.live
+        t.release("outer/nav/sheet/inside")
+        assert t.app.state.inside == 1
+        assert t.app.state.outside == 0
+        assert t.press_problem == ""
+        t.swipe_back("outer/nav/sheet")
+        t.press("outer/nav/home/outside")
+        assert t.app.grab.live
+        t.release("outer/nav/home/outside")
+        assert t.app.state.outside == 1
+    }
+}
