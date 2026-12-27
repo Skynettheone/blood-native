@@ -548,5 +548,30 @@ test "the map stops at its edges" {
     assert t.prop(map, "transform") == ""
     t.release(map)
     t.drag("nav/page/page/map", -3000.0, -3000.0, 300.0)
-    assert t.app.state.map.x == 393.0 - 900.0 && t.app.state.map.y == 852.0 - 1200.0
+    assert t.app.state.map.x == 393.0 - 900.0 && t.app.state.map.y == 852.0 - 1400.0
+}
+
+test "the map glides on after a flick and stays where a slow finger leaves it" {
+    let t = opened()
+    t.tap("nav/home/page/15")
+    let map = "nav/page/page/map"
+    t.drag(map, -60.0, 0.0, 80.0)
+    assert t.app.state.map.x < -400.0
+    let x = t.app.state.map.x
+    t.press(map)
+    t.move_by(map, 0.0, -60.0, 80.0)
+    t.wait(200.0)
+    let y = t.app.state.map.y
+    t.release(map)
+    assert t.app.state.map.x == x && t.app.state.map.y == y
+}
+
+test "a chosen drop stays above its sheet" {
+    let t = opened()
+    t.tap("nav/home/page/15")
+    for i in 0..4 {
+        t.tap("nav/page/page/map/pin$i")
+        assert t.app.state.map.open == i.to_i64()
+        assert t.app.state.map.y + PLACES[i].y <= 330.0
+    }
 }
