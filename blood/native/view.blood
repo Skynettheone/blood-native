@@ -8,6 +8,7 @@ pub const N_SCREEN: u32 = 16
 pub const N_LAYOUT: u32 = 32
 pub const N_TABS: u32 = 64
 pub const N_PICTURE: u32 = 128
+pub const N_ACTION: u32 = 256
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1
@@ -17,6 +18,7 @@ pub const P_NUM: u32 = 4
 pub const P_POINT: u32 = 5
 pub const P_DRAG: u32 = 6
 pub const P_EVENT: u32 = 7
+pub const P_ACTION: u32 = 8
 
 pub struct Probe {
     id: Id = Id {}
@@ -240,7 +242,7 @@ pub fn View.close<Msg>(mut v: View<Msg>) {
     let i = (v.open.pop() catch { _ => 0 }).to_u64()
     v.tree.nodes[i].end = v.tree.nodes.len().to_u32()
     if v.tree.nodes[i].flags & F_PRESS != 0 { v.press_style(i) }
-    if v.tree.nodes[i].flags & (F_LABEL | F_PRESS) == F_LABEL && v.tree.nodes[i].view == V_VIEW && !v.fills_scroll(i) && !v.holds_controls(i) { v.set_bool(i.to_u32(), K_ACCESSIBLE, true) }
+    if v.tree.nodes[i].flags & (F_LABEL | F_ACTION) != 0 && v.tree.nodes[i].flags & F_PRESS == 0 && v.tree.nodes[i].view == V_VIEW && !v.fills_scroll(i) && !v.holds_controls(i) { v.set_bool(i.to_u32(), K_ACCESSIBLE, true) }
 }
 
 priv fn View.fills_scroll<Msg>(v: View<Msg>, i: u64) -> bool {
@@ -539,6 +541,18 @@ pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
     } else {
         v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":$low,\"max\":$max,\"now\":$now$text}")
     }
+}
+
+pub fn View.action<Msg>(mut v: View<Msg>, key: str, label: str, move msg: Msg) {
+    let i = v.parent()
+    let said = v.tree.attr_str(i, K_ACCESSIBILITY_ACTIONS)
+    let item = "{\"name\":${quoted(key)},\"label\":${quoted(label)}}"
+    let list = if said == "" { "[$item]" } else { "${said[0..said.len() - 1]},$item]" }
+    v.set_json(i, K_ACCESSIBILITY_ACTIONS, list)
+    v.set_bool(i, K_ON_ACCESSIBILITY_ACTION, true)
+    v.tree.nodes[i.to_u64()].flags |= F_ACTION
+    v.needs |= N_ACTION
+    if v.probing(v.parent_id(), P_ACTION) && v.probe.text == key { v.reply = .Some(move msg) }
 }
 
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {
