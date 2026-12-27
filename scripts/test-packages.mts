@@ -153,7 +153,7 @@ for (const { name: place, apps } of places) {
 
 test('one copy of the Expo modules core is installed', () => {
   for (const root of [alone.starter, alone.camera]) assert.equal(installed(root, 'expo-modules-core').length, 1, root)
-  assert.equal([workspace, ...Object.values(shared)].flatMap((root) => installed(root, 'expo-modules-core')).length, 1)
+  assert.equal([workspace, ...Object.values(shared), join(workspace, 'apps/video')].flatMap((root) => installed(root, 'expo-modules-core')).length, 1)
 })
 
 test('the workspace has the packages within reach that its starter does not link', () => {
