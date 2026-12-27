@@ -491,10 +491,10 @@ priv fn rows_drawn(t: Test<Form, FormMsg>) -> u64 {
 
 test "a scroll keeps the size of the phone" {
     let t = Test.open_in<Form, FormMsg>(Form {}, Env { width: 320.0, height: 480.0 }, draw_long, on_form)
-    assert rows_drawn(t) == 17
+    assert rows_drawn(t) == 11
     t.scroll_to("rows", 10_000.0)
     assert t.has("rows/200")
-    assert rows_drawn(t) == 23
+    assert rows_drawn(t) == 18
 }
 
 @derive(Eq)

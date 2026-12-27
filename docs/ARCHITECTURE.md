@@ -19,7 +19,7 @@ Everything that happens reaches Blood through one function, `bn_step(input) -> o
 1. The phone reports something: a touch, a scroll, typed text, a timer, an answer from a module. The host writes it into the input with the time and the time zone.
 2. Blood finds the view it belongs to and the message that view declared, and calls `on`. Commands from `on` are kept for step 5.
 3. If anything changed, Blood calls `draw`, which fills a new tree of views.
-4. The new tree is compared with the last one. Views match by path and native type. The result is a list of creates, clones and drops, children before parents, with one commit at the end. No change means no commit.
+4. The new tree is compared with the last one. Views match by path and native type, and the rows of a `v.list` also [by what they show](#rows-of-a-list). The result is a list of creates, clones and drops, children before parents, with one commit at the end. No change means no commit.
 5. The operations, the commands and the changes to timers and requests go out. The host runs them in order.
 
 The host keeps an array of Fabric nodes by number and knows nothing about the app. It has no diff and no layout of its own.
@@ -31,6 +31,12 @@ A tap sends a message that was already made while drawing. A typed text can't be
 ### Fields and switches
 
 Native text fields own their text. Blood counts the field's edits, as React Native does, and sends its own text only when the state holds something else than what was typed. Switches and pull to refresh are set back the same way when `on` refuses a change.
+
+### Rows of a list
+
+A row's path has its number in it. When a row goes away, every row below it gets another path, and by path alone all of them would be written again, with other texts, other images and a new layout. So when the row at a number has changed, the comparison looks for a row of the last tree with the same views, keys, texts, labels and images, and the native views of that row move along. Only the rest is sent, such as the row's place and a background that depends on the number. Rows that scroll in are always new. A row with a field, a scroll view or a screen in it stays at its number, because the library keeps their state by path.
+
+A `v.list` opens with the rows on the screen and one more, so the first commit is small. 50 milliseconds later it draws another quarter of its height below them, and the images and requests of those rows start before anyone scrolls. A list that was empty and gets rows opens the same way. Once a list has left its top, it draws again when less than a quarter of its height is left on one side, and then holds half of its height on that side and a quarter on the other. `v.feed` holds half of its height on both sides and draws again at the same quarter. Both hear their real height from the phone.
 
 ## Three engines, one host
 

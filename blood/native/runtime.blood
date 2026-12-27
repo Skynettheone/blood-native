@@ -16,6 +16,7 @@ priv const HOLD_MIN: f32 = 90.0
 priv const LONG_PRESS: f32 = 500.0
 priv const SLOP: f32 = 24.0
 priv const SETTLE: f32 = 60.0
+priv const OPENING: f32 = 50.0
 
 pub struct Press {
     id: Id = Id {}
@@ -70,6 +71,7 @@ pub struct Runtime<S, Msg> {
     heights: Vec<BarHeight> = []
     left: Id = Id {}
     settle: u32 = 0
+    opening: u32 = 0
     now: i64 = 0
     offset: i64 = 0
     named: u64 = 0
@@ -308,6 +310,11 @@ priv fn Runtime.timer<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Run
     if token == r.settle {
         r.settle = 0
         r.settle_page()
+        return
+    }
+    if token == r.opening {
+        r.opening = 0
+        r.fill_lists()
         return
     }
     if token == r.press.long {
@@ -1026,6 +1033,7 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     if r.listening & N_SCREEN != 0 && r.env.platform is .Android { r.sync_sheets() }
     let asked = r.measure_rows()
     r.after_commit(asked)
+    if r.opening == 0 && r.view.opens_list() { r.opening = r.set_timer(OPENING) }
     r.sync_bar()
     let back = r.view.back_node() != NONE
     if back != r.back {

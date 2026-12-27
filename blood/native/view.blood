@@ -41,6 +41,7 @@ pub struct Scroll {
     count: u64 = 0
     first: u64 = 0
     last: u64 = 0
+    fresh: bool = true
     turn: u32 = 0
     long: f32 = 0.0
     head: f32 = UNSET
@@ -209,13 +210,13 @@ priv fn View.push<Msg>(mut v: View<Msg>, key: str, view: u32, s: Style) -> u32 {
         let path = v.capture_path(id, key, false)
         v.capture_keys.push(move path)
     }
-    v.push_as(id, id, view, s)
+    v.push_as(key, id, id, view, s)
 }
 
-priv fn View.push_as<Msg>(mut v: View<Msg>, id: Id, scope: Id, view: u32, s: Style) -> u32 {
+priv fn View.push_as<Msg>(mut v: View<Msg>, key: str, id: Id, scope: Id, view: u32, s: Style) -> u32 {
     let parent = v.parent()
     let i = v.tree.nodes.len().to_u32()
-    v.tree.nodes.push(Node { id, scope, view, parent, style: s })
+    v.tree.nodes.push(Node { id, scope, key: Id {}.child(key), view, parent, style: s })
     i
 }
 
@@ -225,7 +226,7 @@ pub fn View.wrap<Msg>(mut v: View<Msg>, key: str, view: u32, s: Style) -> u32 {
         let path = v.capture_path(scope.child(key), key, true)
         v.capture_keys.push(move path)
     }
-    let i = v.push_as(scope.child(key), scope, view, s)
+    let i = v.push_as(key, scope.child(key), scope, view, s)
     v.open.push(i)
     i
 }

@@ -2,6 +2,10 @@
 
 Use `v.list` for equal heights. Its window accounts for top padding and clamps old offsets when the list shrinks. Use `v.feed` for rows that need measuring. If fast scrolling reveals unmounted rows, try `v.feed_ahead` with the same arguments.
 
+A `v.list` opens with the rows on the screen and one more. A moment later it draws another quarter of its height below them, so their images and requests start before anyone scrolls. In a test, `t.wait(60.0)` brings those rows. While the list is scrolled, it keeps rows for at least a quarter of its height ready above and below.
+
+When a row of a `v.list` goes away, comes in or changes its place, the other rows keep their native views and only move, and their images stay on the screen. A row is recognized by its views, keys, texts, labels and images. A row that shows its own number says something else after every change above it, so its views stay at the number and get new texts.
+
 ```blood
 v.feed_ahead("posts", s.people.len(), { _ => 90.0 }, native.Style { gap: 12.0 }) { v, i =>
     v.text("name", s.people[i], native.Style {})

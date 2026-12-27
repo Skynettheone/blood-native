@@ -390,7 +390,7 @@ v.refresh("pull", s.busy, BLOOD, .Refresh) { v =>
 }
 ```
 
-A row's path has its number in it: `pull/people/3/person`.
+A row's path has its number in it: `pull/people/3/person`. When a row goes away or a new one comes in, the rows below it still keep their native views and only move. [Lists and motion](LISTS_AND_MOTION.md) says how a row is recognized.
 
 Switching between `v.list` and `v.feed` or `v.feed_ahead` with the same key keeps the scroll offset and discards the old row measurements. A different row may be visible at that offset.
 
