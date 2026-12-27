@@ -268,7 +268,7 @@ v.row("article", native.Style { padding: 16.0 }) { v =>
 }
 ```
 
-Give every action of a view its own key and its own label. On Android the keys `activate`, `longpress`, `increment`, `decrement`, `expand` and `collapse` replace what the phone does itself. As with a label, put the action on a view without buttons or fields inside. The browser preview doesn't offer actions. In a test, `t.act("article", "share")` chooses one.
+Give every action of a view its own key and its own label. On Android the keys `activate`, `longpress`, `increment`, `decrement`, `expand` and `collapse` replace what the phone does itself. As with a label, put the action on a view without buttons, fields or other actions inside. The browser preview doesn't offer actions. In a test, `t.act("article", "share")` chooses one.
 
 ## Drags
 

@@ -253,7 +253,7 @@ priv fn View.fills_scroll<Msg>(v: View<Msg>, i: u64) -> bool {
 
 priv fn View.holds_controls<Msg>(v: View<Msg>, i: u64) -> bool {
     for at in i + 1..v.tree.nodes.len() {
-        if v.tree.nodes[at].flags & F_TOUCHED != 0 { return true }
+        if v.tree.nodes[at].flags & (F_TOUCHED | F_ACTION) != 0 { return true }
     }
     false
 }

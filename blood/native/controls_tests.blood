@@ -312,6 +312,13 @@ priv fn draw_actions(s: Form, mut v: View<FormMsg>) {
         v.action("open", "Open", .Open(3))
         v.button("inner", "Inner", .Close, Style {})
     }
+    v.col("card", Style {}) { v =>
+        v.label("Card")
+        v.row("inner", Style {}) { v =>
+            v.action("open", "Open", .Open(5))
+            v.text("title", "Inner", Style {})
+        }
+    }
     v.native("map", "RNMapsMapView", "{}", Style {}) { v => v.action("open", "Open", .Open(4)) }
     v.list("rows", 3, 50.0, Style {}) { v, i =>
         v.action("open", "Open", .Open(i + 10))
@@ -354,12 +361,14 @@ test "an action that is gone is taken off the phone and does nothing" {
     }
 }
 
-test "a view with an action can be reached, unless that hides a button inside" {
+test "a view with an action can be reached, unless that hides a button or an action inside" {
     for platform in [Platform.Ios, Platform.Android] {
         let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_actions, on_form)
         assert t.prop("quiet", "accessible") == "true"
         assert t.prop("rows/0", "accessible") == "true"
         assert t.prop("outer", "accessible") == ""
+        assert t.prop("card", "accessible") == ""
+        assert t.prop("card/inner", "accessible") == "true"
         t.tap("story")
         assert t.prop("quiet", "accessible") == ""
     }
