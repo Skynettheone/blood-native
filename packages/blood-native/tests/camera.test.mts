@@ -115,11 +115,10 @@ test('the camera preview listens for a code only when asked and delivers it once
   assert.deepEqual(preview().props.barcodeScannerSettings, { barcodeTypes: ['qr'] })
   assert.equal(preview().props.onBarcodeScanned, true)
 
-  const { steps } = app.stats()!
   await scanned(code)
+  await scanned({ ...code, data: 'another code' })
   await scanned(code)
-  await scanned(code)
-  assert.equal(app.stats()!.steps, steps + 1)
+  assert.ok(!app.says('another code'))
   assert.equal(app.texts().filter((text) => text === 'made-up code').length, 1)
   assert.equal(preview().props.barcodeScannerEnabled, false)
   assert.equal(preview().props.onBarcodeScanned, undefined)
@@ -139,13 +138,10 @@ test('leaving the camera page drops the scanner and an old code', async () => {
   assert.deepEqual(scannerProps(), [])
   assert.equal(preview().props.onBarcodeScanned, undefined)
 
-  const { steps } = app.stats()!
   await scanned(code)
-  assert.equal(app.stats()!.steps, steps)
+  assert.ok(!app.says('made-up code'))
   await app.tap('Scan a code')
-  const listening = app.stats()!.steps
   await scanned(code)
-  assert.equal(app.stats()!.steps, listening + 1)
   assert.ok(app.says('made-up code'))
 })
 
