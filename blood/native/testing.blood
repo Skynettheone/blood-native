@@ -516,6 +516,25 @@ pub fn Test.view_event<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Te
     t.feed(w)
 }
 
+pub fn Test.act<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, key: str) {
+    assert t.prop(path, "accessibilityActions").contains("{\"name\":${quoted(key)},")
+    t.send_action(t.slot(path), key)
+}
+
+fn Test.send_action<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, slot: u32, key: str) {
+    let at = t.app.view.tree.find_slot(slot)
+    let w = if at != NONE && t.app.view.tree.nodes[at.to_u64()].flags & F_FOREIGN != 0 {
+        let foreign = Wire { words: [EV_FOREIGN, K_ON_ACCESSIBILITY_ACTION, slot] }
+        foreign.str("{\"actionName\":${quoted(key)}}")
+        foreign
+    } else {
+        let own = Wire { words: [EV_NATIVE, E_ACCESSIBILITY_ACTION, slot, 1, 2] }
+        own.str(key)
+        own
+    }
+    t.feed(w)
+}
+
 pub fn Test.submit<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_SUBMIT_EDITING) }
 
 pub fn Test.picture_loaded<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_LOAD) }

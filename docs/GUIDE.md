@@ -257,6 +257,19 @@ v.row("volume", native.Style { height: 8.0, radius: 4.0, background: CARD }) { v
 
 Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. A phone accepts signed 32-bit values. Larger bounds shift to start at zero, and wider ranges scale proportionally. The browser keeps the original bounds when both fit within JavaScript’s safe integer range. For a download, set `text` to the exact byte count if it matters.
 
+`v.action` offers more things to do with a view, such as what a long press does. VoiceOver and TalkBack list the labels, and the chosen one sends its message:
+
+```blood
+v.row("article", native.Style { padding: 16.0 }) { v =>
+    v.on_press(.Open(7))
+    v.on_long_press(.Share(7))
+    v.action("share", "Share", .Share(7))
+    v.text("title", "A row with a long press", native.Style { font_size: 17.0 })
+}
+```
+
+Give every action of a view its own key and its own label. On Android the keys `activate`, `longpress`, `increment`, `decrement`, `expand` and `collapse` replace what the phone does itself. As with a label, put the action on a view without buttons or fields inside. The browser preview doesn't offer actions. In a test, `t.act("article", "share")` chooses one.
+
 ## Drags
 
 `v.on_drag` sends a message for every move of the finger. `v.spring_held` keeps the view under the finger, and when the finger lifts, the spring goes on with its speed:

@@ -19,6 +19,7 @@ pub const F_SELECTED: u32 = 8192
 pub const F_UNSELECTED: u32 = 16384
 pub const F_DISABLED: u32 = 32768
 pub const F_ENABLED: u32 = 65536
+pub const F_ACTION: u32 = 131072
 
 pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH | F_FOREIGN
 
@@ -173,7 +174,7 @@ priv fn diff_attrs(mut w: Wire, old: Tree, from: u32, new: Tree, to: u32) -> u32
         let key = old.attrs[gone.to_u64()].key
         if new.attr(to, key) == NONE {
             n += 1
-            w.prop_null(key)
+            if key == K_ACCESSIBILITY_ACTIONS { w.prop_empty_list(key) } else { w.prop_null(key) }
         }
         gone = old.attrs[gone.to_u64()].next
     }
