@@ -10,7 +10,7 @@ const { Writer } = await import('../src/wire.ts')
 function reduceMotion(phone: InstanceType<typeof Phone>) {
   const input = new Writer()
   phone.write(input)
-  return input.words[input.length - 2] === 1
+  return input.words[input.length - 3] === 1
 }
 
 function open(t: TestContext) {

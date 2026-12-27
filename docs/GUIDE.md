@@ -152,7 +152,13 @@ People can't select a text, unless its style says `selectable: true`. Then holdi
 v.text("order", "Order 1042", native.Style { font_size: 15.0, selectable: true })
 ```
 
-`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height, `reduce_motion` and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
+`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height, `reduce_motion`, `rtl` and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
+
+`v.env.rtl` is true when the layout runs right to left, so a back arrow knows which way to point. On a phone it is React Native's `I18nManager.isRTL`, which changes after the app reloads. An iPhone app only runs right to left if it lists such a language or forces it. In the browser it is the direction of the page, which `document.documentElement.dir = 'rtl'` sets.
+
+Blood Native turns nothing around itself: `move_x` and the `x` of a drag still grow to the right. On a phone running right to left, React Native starts rows at the right and swaps `left` and `right` styles.
+
+`Test.open_in` with `Env { rtl: true }` opens a screen right to left.
 
 ## Style
 

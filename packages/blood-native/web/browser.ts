@@ -175,6 +175,7 @@ export class Browser implements Device {
     input.num(0)
     input.word(this.calm.matches ? 1 : 0)
     input.word(0)
+    input.word(getComputedStyle(this.root).direction === 'rtl' ? 1 : 0)
   }
 
   watch(changed: () => void): void {
@@ -187,6 +188,9 @@ export class Browser implements Device {
     follow(window, 'resize')
     follow(window, 'blood-native:theme')
     follow(window, 'blood-native:text')
+    const turned = new MutationObserver(changed)
+    turned.observe(document.documentElement, { attributeFilter: ['dir'] })
+    this.leave.push(() => turned.disconnect())
   }
 
   unwatch(): void {
