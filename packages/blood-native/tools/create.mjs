@@ -26,7 +26,7 @@ function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 }
 
-function findNpm() {
+export function findNpm() {
   if (process.platform !== 'win32') return ['npm']
   const folders = [dirname(process.execPath), ...(process.env.PATH ?? '').split(delimiter).filter(Boolean)]
   const cli = folders.map((folder) => resolve(folder, 'node_modules/npm/bin/npm-cli.js')).find((path) => existsSync(path))
