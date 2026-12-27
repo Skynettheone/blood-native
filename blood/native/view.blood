@@ -494,13 +494,12 @@ pub struct Value {
 }
 
 pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
-    let ios = v.env.platform is .Ios
-    let from = if ios { value.min } else { 0 }
+    let from = if v.env.platform is .Ios { value.min } else { 0 }
     let top = std.num.max(value.max, value.min)
-    let max = if ios && top == value.min { 1 } else { top - from }
-    let now = std.num.clamp(value.now, value.min, top) - from
+    let max = if top == value.min { top + 1 } else { top }
+    let now = std.num.clamp(value.now, value.min, top)
     let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
-    v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":${value.min - from},\"max\":$max,\"now\":$now$text}")
+    v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":${value.min - from},\"max\":${max - from},\"now\":${now - from}$text}")
 }
 
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {
