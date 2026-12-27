@@ -5,7 +5,7 @@ enum Around { Nothing, Bar, Tabs }
 
 enum SpotMsg { Far, Stay, Grow }
 
-struct SpotState { count: u64 = 10_000, row: f32 = 50.0, fixed: bool = true, plain: bool = false, top: f32 = 100.0, twin: bool = false, key: str = "rows", around: Around = .Nothing }
+struct SpotState { count: u64 = 10_000, row: f32 = 50.0, fixed: bool = true, plain: bool = false, top: f32 = 100.0, gap: f32 = 0.0, twin: bool = false, key: str = "rows", around: Around = .Nothing }
 
 priv fn draw_spot_rows(s: SpotState, mut v: View<SpotMsg>) {
     let look = Style { flex: 1.0, padding_top: if s.around is .Nothing { s.top } else { UNSET } }
@@ -17,7 +17,7 @@ priv fn draw_spot_rows(s: SpotState, mut v: View<SpotMsg>) {
         } else if s.fixed {
             v.list(key, s.count, s.row, look) { v, i => v.text("text", "$i", Style {}) }
         } else {
-            v.feed(key, s.count, { _ => s.row }, look) { v, i => v.text("text", "$i", Style {}) }
+            v.feed(key, s.count, { _ => s.row }, Style { gap: s.gap, ..look }) { v, i => v.text("text", "$i", Style {}) }
         }
     }
 }
@@ -156,6 +156,25 @@ test "a row that got shorter is still on the screen" {
     t.scroll_to("rows", 250_140.0)
     let next = reopened(t, SpotState { row: 10.0 }, .Ios)
     assert sent_to(next, "rows") == "[0.0,50109.0,false]"
+    let feed = reopened(t, SpotState { row: 10.0, fixed: false }, .Ios)
+    assert sent_to(feed, "rows") == "[0.0,50109.0,false]"
+}
+
+test "an offset inside a row keeps its fraction" {
+    for fixed in [true, false] {
+        let t = spot_test(SpotState { fixed }, .Ios)
+        t.scroll_to("rows", 250_149.5)
+        assert sent_to(reopened(t, SpotState { fixed }, .Ios), "rows") == "[0.0,250149.5,false]"
+    }
+}
+
+test "a gap above the first visible row belongs to that row" {
+    let t = spot_test(SpotState { fixed: false, gap: 20.0, top: 0.0 }, .Ios)
+    t.scroll_to("rows", 70_060.0)
+    assert t.app.spots()[0].row == 1001
+    assert t.app.spots()[0].y == -10.0
+    let next = reopened(t, SpotState { fixed: false, gap: 20.0, top: 0.0 }, .Ios)
+    assert sent_to(next, "rows") == "[0.0,70060.0,false]"
 }
 
 test "a tab returns to the first row below the top of the phone" {

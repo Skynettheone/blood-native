@@ -577,7 +577,7 @@ priv fn Runtime.dragged<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: R
     let i = r.view.scroll_at(dragged)
     if i == r.view.scrolls.len() || !r.view.scrolls[i].jump.on { return }
     r.view.scrolls[i].jump.on = false
-    r.pending.retain { c => if c is .ScrollTo { id, .. } { id != dragged } else { true } }
+    r.pending.retain { c => if c is .ScrollTo { id, .. } { id != dragged } else if c is .Return { spot } { spot.id != dragged.bits } else { true } }
     r.dirty = true
 }
 

@@ -23,10 +23,13 @@ fn Runtime.go_back_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Run
 
 fn Spot.goal(s: Spot) -> Goal { Goal { id: Id { bits: s.id }, row: s.row, y: s.y, animated: false, returns: true } }
 
-fn Scroll.inside(s: Scroll, y: f32) -> f32 {
-    let kept = if s.row > 0.0 { std.f32.min(y, s.row - 1.0) } else { y }
-    std.f32.max(s.top + kept, 0.0)
+fn Scroll.inside(s: Scroll, row: u64, y: f32) -> f32 {
+    let tall = s.tall(row)
+    let kept = if y < tall { y } else { std.f32.max(tall - 1.0, 0.0) }
+    std.f32.max(s.top + kept, 0.0 - s.place(row))
 }
+
+priv fn Scroll.tall(s: Scroll, row: u64) -> f32 { if s.row > 0.0 { s.row } else { s.heights.rows.height(row).to_f32() } }
 
 priv fn Scroll.spot(s: Scroll) -> Option<Spot> {
     if s.count == 0 { return .None }
@@ -34,6 +37,8 @@ priv fn Scroll.spot(s: Scroll) -> Option<Spot> {
     let head = if s.page && s.head != UNSET { s.head } else { 0.0 }
     let y = s.y + head
     if y <= 0.0 { return .None }
-    let row = s.row_at(y)
+    let at = s.row_at(y)
+    let past = at + 1 < s.count && y - s.top - s.place(at) >= s.tall(at)
+    let row = if past { at + 1 } else { at }
     .Some(Spot { id: s.id.bits, row, y: y - s.top - s.place(row) })
 }

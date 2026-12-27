@@ -19,9 +19,9 @@ for (const os of ['ios', 'android']) {
   for (const kind of ['feed', 'list']) {
     const open = async (reload = () => app.reload()) => {
       fake.os = os
+      app.fabric.height = height
       fake.runnables.main({ rootTag: 1 })
       if (kind === 'list') await app.tap('Even')
-      app.fabric.height = height
       const phone = new Phone(app.fabric, list, os)
       await app.tap('Load')
       phone.rest()
@@ -43,6 +43,18 @@ for (const os of ['ios', 'android']) {
       assert.ok(app.says('"two"\nlines'))
       phone.scroll(-40, 60)
     })
+
+    if (kind === 'feed') {
+      test(`${os}: a feed keeps its first row when the row turns out shorter`, async () => {
+        const { phone, seen } = await open(() => {
+          app.fabric.height = () => 30
+          app.reload()
+        })
+        phone.rest()
+        assert.ok(seen.y < -30)
+        assert.deepEqual(place(phone), { row: seen.row, y: -29 })
+      })
+    }
 
     test(`${os}: a ${kind} keeps its place over a compile error`, async () => {
       const { phone, seen } = await open(() => {
