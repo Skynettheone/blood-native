@@ -95,7 +95,7 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
     }
     r.rounds = 0
     let from = if jump.far { r.landing(goal.id, jump.from) } else { jump.from }
-    let to = r.resting(i, if goal.returns { jump.to + r.own_bar(i) } else { jump.to })
+    let to = r.resting(i, if goal.returns { r.returning(i, goal) } else { jump.to })
     let late = r.env.platform is .Android && r.view.scrolls[i].slipped()
     if animated && (jump.far || late) { r.command(goal.id, C_SCROLL_TO, "[$x,$from,false]") }
     r.command(goal.id, C_SCROLL_TO, "[$x,$to,$animated]")
