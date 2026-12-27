@@ -10,6 +10,7 @@ pub struct Jump {
     on: bool = false
     starts: bool = false
     waits: bool = false
+    returns: bool = false
     room: f32 = 0.0
     far: bool = false
     row: u64 = 0
@@ -41,7 +42,7 @@ priv fn Scroll.leap(mut s: Scroll, goal: Goal, android: bool) {
     let end = if goal.animated { from + s.height } else { std.f32.min(rest + s.height, s.whole) }
     let waits = android && (far || !goal.animated) && (s.jump.waits || end > s.heights.whole)
     let room = if waits { std.f32.max(end + 1.0 - s.whole + s.heights.slid, 0.0) } else { 0.0 }
-    s.jump = Jump { on: true, starts: !waits, waits, room, far, row, y, from, to, rest, first, last }
+    s.jump = Jump { on: true, starts: !waits, waits, returns: goal.returns, room, far, row, y, from, to, rest, first, last }
 }
 
 fn Scroll.drawn(s: Scroll, count: u64) -> ((u64, u64), (u64, u64)) {
@@ -94,7 +95,7 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
     }
     r.rounds = 0
     let from = if jump.far { r.landing(goal.id, jump.from) } else { jump.from }
-    let to = r.resting(i, jump.to)
+    let to = r.resting(i, if goal.returns { jump.to + r.own_bar(i) } else { jump.to })
     let late = r.env.platform is .Android && r.view.scrolls[i].slipped()
     if animated && (jump.far || late) { r.command(goal.id, C_SCROLL_TO, "[$x,$from,false]") }
     r.command(goal.id, C_SCROLL_TO, "[$x,$to,$animated]")

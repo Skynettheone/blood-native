@@ -6,7 +6,9 @@ pub struct Spot { id: u64, row: u64, y: f32 }
 pub fn Runtime.spots<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>) -> Vec<Spot> {
     let out: Vec<Spot> = []
     for i in 0..r.view.scrolls.len() {
-        if r.view.scrolls[i].spot() is .Some(spot) { out.push(spot) }
+        let jump = r.view.scrolls[i].jump
+        let bar = if jump.on && !jump.returns { r.own_bar(i) } else { 0.0 }
+        if r.view.scrolls[i].spot() is .Some(spot) { out.push(Spot { y: spot.y - bar, ..spot }) }
     }
     out
 }
@@ -19,6 +21,10 @@ fn Runtime.go_back_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Run
     let goal = spot.goal()
     let i = r.view.scroll_at(goal.id)
     if i < r.view.scrolls.len() && r.view.scrolls[i].jump.on { r.scroll(goal, 0.0, asked) }
+}
+
+fn Runtime.own_bar<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, i: u64) -> f32 {
+    if r.view.scrolls[i].head == UNSET { r.bar_over(r.view.scrolls[i].id).now } else { 0.0 }
 }
 
 fn Spot.goal(s: Spot) -> Goal { Goal { id: Id { bits: s.id }, row: s.row, y: s.y, animated: false, returns: true } }
