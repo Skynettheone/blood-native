@@ -13,6 +13,7 @@ class FakeElement {
   text = ''
   selectionStart = 0
   selectionEnd = 0
+  selectionDirection = 'none'
   set maxLength(value: number) {
     if (value < 0) throw new RangeError('maxLength is negative')
     this.setAttribute('maxlength', String(value))
@@ -36,9 +37,10 @@ class FakeElement {
     this.text = text
     this.setSelectionRange(text.length, text.length)
   }
-  setSelectionRange(start: number, end: number) {
-    this.selectionStart = Math.min(start, this.text.length)
+  setSelectionRange(start: number, end: number, direction = 'none') {
     this.selectionEnd = Math.min(end, this.text.length)
+    this.selectionStart = Math.min(start, this.selectionEnd)
+    this.selectionDirection = direction
   }
   get selection() {
     return [this.text, this.selectionStart, this.selectionEnd]
@@ -124,8 +126,9 @@ test('an answer to older typing changes neither the text nor the cursor', (t) =>
 test('a selection stays on its words and stops at the start of a shorter text', (t) => {
   const { input, answer } = typing(t)
   input.enter('one two three', 13)
-  input.setSelectionRange(4, 7)
+  input.setSelectionRange(4, 7, 'backward')
   assert.deepEqual(answer(1, '1 two three', -1, -1), ['1 two three', 2, 5])
+  assert.equal(input.selectionDirection, 'backward')
   assert.deepEqual(answer(1, 'three', -1, -1), ['three', 0, 0])
   assert.deepEqual(answer(1, '', -1, -1), ['', 0, 0])
 })

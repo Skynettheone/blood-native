@@ -87,12 +87,12 @@ const KEYBOARDS: Record<string, string> = {
 
 function correct(field: HTMLInputElement, text: string | null, start: number, end: number): void {
   const active = document.activeElement === field
-  const { length } = field.value
+  const { selectionDirection, value: { length } } = field
   const gaps = [field.selectionStart, field.selectionEnd].map((at) => length - (at ?? length))
   if (text !== null && text !== field.value) {
     field.value = text
     const [from, to] = gaps.map((gap) => Math.max(0, field.value.length - gap))
-    if (active) field.setSelectionRange(from, to)
+    if (active) field.setSelectionRange(from, to, selectionDirection ?? undefined)
   }
   if (active && start >= 0) field.setSelectionRange(start, end < 0 ? start : end)
 }
