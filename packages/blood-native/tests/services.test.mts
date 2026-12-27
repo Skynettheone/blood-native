@@ -5,6 +5,7 @@ import { expoModules } from './expo.mts'
 import { fake, goTo, openLink } from './react-native.mts'
 
 const { Services } = await import('../src/services.ts')
+const rebuild = 'If it comes from a package, add the package and build the app again: a reload is not enough.'
 
 type Run = (data?: unknown) => void
 
@@ -62,11 +63,24 @@ test('an Expo module sends events the same way', (t) => {
 test('a missing module, or one without events, answers once', () => {
   const services = new Services()
   services.add('dice', { roll: () => 4 })
-  for (const name of ['ghost', 'dice']) {
+  for (const [name, advice] of [['ghost', `. ${rebuild}`], ['dice', '']]) {
     const { answers, stop } = listen(services, name, 'beat')
-    assert.deepEqual(answers, [[false, 404, `${name}.addListener is not in this app`]])
+    assert.deepEqual(answers, [[false, 404, `${name}.addListener is not in this app${advice}`]])
     assert.equal(stop, undefined)
   }
+})
+
+test('a call to a missing module says to build again, a missing method of a module does not', () => {
+  const services = new Services()
+  services.add('dice', { roll: () => 4 })
+  const answers: unknown[][] = []
+  for (const [module, method] of [['ExpoCamera', 'getCameraPermissionsAsync'], ['dice', 'throw']]) {
+    services.call(module, method, '[]', (...answer) => void answers.push(answer))
+  }
+  assert.deepEqual(answers, [
+    [false, 404, `ExpoCamera.getCameraPermissionsAsync is not in this app. ${rebuild}`],
+    [false, 404, 'dice.throw is not in this app'],
+  ])
 })
 
 test('a module that fails while it starts says why', () => {
