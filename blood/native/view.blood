@@ -505,10 +505,11 @@ pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
     let now = std.num.clamp(value.now, low, top)
     let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
     let span = value_offset(max, low)
-    if span > 2147483647 {
+    let exact_web = v.env.platform is .Web && low >= -9007199254740991 && max <= 9007199254740991
+    if !exact_web && span > 2147483647 {
         let position = (value_offset(now, low).to_f64() / span.to_f64() * 2147483647.0 + 0.5).to_u64()
         v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":0,\"max\":2147483647,\"now\":$position$text}")
-    } else if v.env.platform is .Ios || low < -2147483648 || max > 2147483647 {
+    } else if !exact_web && (v.env.platform is .Ios || low < -2147483648 || max > 2147483647) {
         v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":0,\"max\":$span,\"now\":${value_offset(now, low)}$text}")
     } else {
         v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":$low,\"max\":$max,\"now\":$now$text}")

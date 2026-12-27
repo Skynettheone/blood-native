@@ -178,6 +178,7 @@ priv fn draw_values(s: Form, mut v: View<FormMsg>) {
     v.row("said", Style {}) { v => v.value(Value { now, text: "$now \"percent\"\né" }) }
     v.row("empty", Style {}) { v => v.value(Value { now: 5, max: 0 }) }
     v.row("largest", Style {}) { v => v.value(Value { now: 0, min: std.i64.MAX, max: std.i64.MAX }) }
+    v.row("bytes", Style {}) { v => v.value(Value { now: 3000000001, min: 3000000000, max: 7000000000 }) }
     v.row("wide", Style {}) { v => v.value(Value { now: 0, min: std.i64.MIN, max: std.i64.MAX }) }
     v.row("reversed", Style {}) { v => v.value(Value { now: 15, min: 20, max: 10 }) }
     v.row("over", Style {}) { v => v.value(Value { now: 150 }) }
@@ -909,5 +910,14 @@ test "a picture that nobody listens to sends nothing" {
         let silent = Test.open_in<Photo, PhotoMsg>(Photo { plain: true }, Env { platform }, draw_photo, on_photo)
         assert silent.app.listening & N_PICTURE == 0
         assert t.app.listening & N_PICTURE != 0
+    }
+}
+
+test "the browser keeps exact large accessibility values" {
+    let web = Test.open_in<Form, FormMsg>(Form {}, Env { platform: .Web }, draw_values, on_form)
+    assert web.prop("bytes", "accessibilityValue") == "{\"min\":3000000000,\"max\":7000000000,\"now\":3000000001}"
+    for platform in [Platform.Ios, Platform.Android] {
+        let phone = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_values, on_form)
+        assert phone.prop("bytes", "accessibilityValue") == "{\"min\":0,\"max\":2147483647,\"now\":1}"
     }
 }
