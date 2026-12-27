@@ -32,8 +32,8 @@ pub fn Map.pan(mut m: Map, drag: native.Drag, width: f32, height: f32) {
         m.from_y = m.y
     }
     m.look_at(m.from_x + drag.x, m.from_y + drag.y, width, height)
-    m.hand_x = drag.across(m.from_x)
-    m.hand_y = drag.down(m.from_y)
+    m.hand_x = native.Hand { at: m.x, ..drag.across(m.from_x) }
+    m.hand_y = native.Hand { at: m.y, ..drag.down(m.from_y) }
 }
 
 pub fn Map.show(mut m: Map, i: i64, width: f32, height: f32) {
