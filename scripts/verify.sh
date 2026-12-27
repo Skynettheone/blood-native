@@ -28,7 +28,7 @@ resolve_blood() {
     ' "$REPO_ROOT/packages/blood-native/tools/toolchain.mjs" 2>/dev/null || true)"
   fi
 
-  if [[ -z "$candidate" ]]; then
+  if [[ -z "${BLOOD:-}" && ( ! -f "$candidate" || ! -x "$candidate" ) ]]; then
     if command -v blood >/dev/null 2>&1; then
       candidate="$(command -v blood)"
     elif [[ -n "${HOME:-}" && -x "$HOME/.blood/bin/blood" ]]; then
@@ -51,6 +51,7 @@ resolve_blood() {
 }
 
 BLOOD_BIN="$(resolve_blood)"
+export BLOOD="$BLOOD_BIN"
 
 echo "==> blood --version ($BLOOD_BIN)"
 "$BLOOD_BIN" --version
