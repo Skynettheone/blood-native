@@ -168,6 +168,52 @@ test "a screen reader hears if a checkbox is checked" {
     }
 }
 
+priv fn draw_values(s: Form, mut v: View<FormMsg>) {
+    let now = s.open.to_i64()
+    v.row("volume", Style {}) { v =>
+        v.on_press(.Open(s.open + 30))
+        if !s.wifi { v.value(Value { now }) }
+    }
+    v.row("room", Style {}) { v => v.value(Value { now: now - 10, min: -10, max: 50 }) }
+    v.row("said", Style {}) { v => v.value(Value { now, text: "$now \"percent\"\né" }) }
+    v.row("empty", Style {}) { v => v.value(Value { now: 5, max: 0 }) }
+    v.row("over", Style {}) { v => v.value(Value { now: 150 }) }
+    v.row("under", Style {}) { v => v.value(Value { now: -5 }) }
+    v.button("mute", "Mute", .Wifi(true), Style {})
+}
+
+test "a screen reader hears the value of a slider" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_values, on_form)
+        assert t.prop("volume", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":0}"
+        assert t.prop("said", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":0,\"text\":\"0 \\\"percent\\\"\\u000aé\"}"
+        t.tap("volume")
+        assert t.prop("volume", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":30}"
+        assert t.prop("said", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":30,\"text\":\"30 \\\"percent\\\"\\u000aé\"}"
+        t.tap("mute")
+        assert t.prop("volume", "accessibilityValue") == ""
+    }
+}
+
+test "a range begins at zero on iOS, where React Native leaves out the minimum" {
+    let ios = Test.open<Form, FormMsg>(Form { open: 15 }, draw_values, on_form)
+    assert ios.prop("room", "accessibilityValue") == "{\"min\":0,\"max\":60,\"now\":15}"
+    assert ios.prop("empty", "accessibilityValue") == "{\"min\":0,\"max\":1,\"now\":0}"
+    for platform in [Platform.Android, Platform.Web] {
+        let t = Test.open_in<Form, FormMsg>(Form { open: 15 }, Env { platform }, draw_values, on_form)
+        assert t.prop("room", "accessibilityValue") == "{\"min\":-10,\"max\":50,\"now\":5}"
+        assert t.prop("empty", "accessibilityValue") == "{\"min\":0,\"max\":0,\"now\":0}"
+    }
+}
+
+test "a value stays inside its range" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_values, on_form)
+        assert t.prop("over", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":100}"
+        assert t.prop("under", "accessibilityValue") == "{\"min\":0,\"max\":100,\"now\":0}"
+    }
+}
+
 priv fn draw_choices(s: Form, mut v: View<FormMsg>) {
     v.row("tab", Style {}) { v =>
         v.on_press(.Save)

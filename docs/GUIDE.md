@@ -226,6 +226,19 @@ v.row("rating", native.Style { gap: 4.0 }) { v =>
 
 If there is a button, a field, a switch or something that scrolls inside, the views inside are read one by one, so nobody loses the button. Then put the label on a smaller view.
 
+`v.value` says how far along a slider or a download is. Give the view a label too, so that a screen reader stops at it, and the role `.Progress`:
+
+```blood
+v.row("volume", native.Style { height: 8.0, radius: 4.0, background: CARD }) { v =>
+    v.label("Volume")
+    v.role(.Progress)
+    v.value(native.Value { now: 30, text: "30 percent" })
+    v.space("level", native.Style { width_pct: 30.0, radius: 4.0, background: BLOOD })
+}
+```
+
+Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. For a download, use the percent and not the bytes, because a phone's numbers here end at about two billion.
+
 ## Drags
 
 `v.on_drag` sends a message for every move of the finger. `v.spring_held` keeps the view under the finger, and when the finger lifts, the spring goes on with its speed:

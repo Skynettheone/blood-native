@@ -486,6 +486,22 @@ pub fn View.checked<Msg>(mut v: View<Msg>, on: bool) {
     v.set_json(v.parent(), K_ACCESSIBILITY_STATE, if on { "{\"checked\":true}" } else { "{\"checked\":false}" })
 }
 
+pub struct Value {
+    pub now: i64
+    pub min: i64 = 0
+    pub max: i64 = 100
+    pub text: str = ""
+}
+
+pub fn View.value<Msg>(mut v: View<Msg>, value: Value) {
+    let ios = v.env.platform is .Ios
+    let from = if ios { value.min } else { 0 }
+    let max = if ios && value.max <= value.min { 1 } else { value.max - from }
+    let now = std.num.max(std.num.min(value.now, value.max), value.min) - from
+    let text = if value.text == "" { "" } else { ",\"text\":${quoted(value.text)}" }
+    v.set_json(v.parent(), K_ACCESSIBILITY_VALUE, "{\"min\":${value.min - from},\"max\":$max,\"now\":$now$text}")
+}
+
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {
     if v.capturing { return }
     v.recorded = std.mem.replace(mut v.pending_recording, Recorder {})
