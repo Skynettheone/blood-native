@@ -221,10 +221,15 @@ pub fn on(mut _: State, move _: Msg, mut _: native.Cmds<Msg>) {}
 pub fn draw(_: State, mut v: native.View<Msg>) {
     v.field("first", "", native.Field {}, native.Style {}) { move text => .Typed(move text) }
     v.field("second", "", native.Field { secure: true }, native.Style {}) { move text => .Typed(move text) }
-    v.text("done", "Done", native.Style {})
+    let status = if v.focused("first") { "First focused" } else if v.focused("second") { "Second focused" } else { "Done" }
+    v.text("done", status, native.Style {})
 }
 `)
-  const result = replay(dir, fields)
-  assert.equal(result.status, 'passed')
-  assert.doesNotMatch(result.test, /sample-password-456|sample-secret-123/)
+  const expected = ['First focused', 'Done', 'Second focused', 'Done']
+  for (const [index, label] of expected.entries()) {
+    const sample = { ...fields, steps: fields.steps.slice(0, index + 1), expect: ['done', label] }
+    const result = replay(dir, sample)
+    assert.equal(result.status, 'passed', label + ': ' + JSON.stringify(result))
+    assert.doesNotMatch(result.test, /sample-password-456|sample-secret-123/)
+  }
 })
