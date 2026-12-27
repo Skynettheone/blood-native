@@ -33,7 +33,7 @@ For an iOS Simulator smoke test, open a fresh copy of the example in Expo Go and
 
 ### What gets recorded
 
-- Taps that fire a handler, long presses, refreshes, tab selections, swipe dismissals, back actions and handled app lifecycle changes. Long presses become press, wait and release steps.
+- Taps that fire a handler, long presses, refreshes, tab selections, swipe dismissals, back actions, field focus and blur, and handled app lifecycle changes. Long presses become press, wait and release steps.
 - Stable view keys and the chosen expectation. Use unique keys made of letters, numbers, dots, underscores and hyphens. Avoid user data in keys and expected text. Call `v.exclude_from_recording(key)` before drawing a private control or group in that scope.
 - Up to 64 steps in memory. Recording stops accepting steps at the limit. A long press needs three free slots. The app can show `v.recorded.cursor` to indicate progress.
 
@@ -57,7 +57,7 @@ Here the retry replaces the wait. `rewind()` and `next()` stop at either end. A 
 
 Rebuild the screen from its initial state by applying `log.steps[i]` for `i` in `0..log.cursor`. Record synthetic replies as buttons in the test screen. Rewinding the log cannot undo a request, a purchase or a device command. Keep those effects out of the replay function.
 
-Use Tap, Press, Release, Cancel, Pull, SwipeBack or OpenTab with a stable view path. Use Wait with 0 through 5000 milliseconds. Back, Leave, ComeBack and Settle take no arguments.
+Use Tap, Press, Release, Cancel, Pull, SwipeBack, OpenTab, Focus or Blur with a stable view path. Focus and blur record paths, never field contents. Use Wait with 0 through 5000 milliseconds. Back, Leave, ComeBack and Settle take no arguments.
 
 ## Export the current prefix
 

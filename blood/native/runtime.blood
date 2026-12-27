@@ -688,10 +688,12 @@ priv fn Runtime.focused<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: R
     if at == NONE { return }
     let id = r.view.tree.nodes[at.to_u64()].id
     if e.name == E_FOCUS {
+        if r.view.capturing && r.view.focus != id { let _ = r.capture.record(.Focus(r.view.recorded_path(at))) }
         r.view.focus = id
         if r.env.platform is .Android { r.arm_sheet(at) }
         r.dirty = true
     } else if r.view.focus == id {
+        if r.view.capturing { let _ = r.capture.record(.Blur(r.view.recorded_path(at))) }
         r.view.focus = Id {}
         if r.env.platform is .Android { r.disarm_sheet(at) }
         r.dirty = true

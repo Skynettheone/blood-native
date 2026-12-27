@@ -137,3 +137,36 @@ test "header back records the active screen and respects exclusions" {
         if hidden { assert t.app.capture.steps.is_empty() } else { assert t.app.capture.steps == [Recorded.Back] }
     }
 }
+
+priv fn draw_focus_capture(s: CaptureState, mut v: View<CaptureMsg>) {
+    if s.enabled { v.record_interactions() }
+    v.field("first", "", Field {}, Style {}) { move text => .Text(move text) }
+    v.field("second", "", Field { secure: true }, Style {}) { move text => .Text(move text) }
+    v.exclude_from_recording("hidden")
+    v.field("hidden", "", Field {}, Style {}) { move text => .Text(move text) }
+    v.text("done", "Done", Style {})
+}
+
+test "capture field focus and blur without typed values" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<CaptureState, CaptureMsg>(CaptureState { enabled: true }, Env { platform }, draw_focus_capture, on_capture)
+        t.focus("first")
+        t.focus("first")
+        t.blur("second")
+        t.type_text("first", "sample-secret-123")
+        t.blur("first")
+        t.focus("second")
+        t.type_text("second", "sample-password-456")
+        t.blur("second")
+        t.blur("second")
+        t.focus("hidden")
+        t.blur("hidden")
+        assert t.app.capture.cursor == 4
+        let trace = t.app.capture.trace(TraceGoal { path: "done", text: "Done" })
+        assert trace == "{\"version\":1,\"steps\":[[\"focus\",\"first\"],[\"blur\",\"first\"],[\"focus\",\"second\"],[\"blur\",\"second\"]],\"expect\":[\"done\",\"Done\"]}"
+        let off = Test.open_in<CaptureState, CaptureMsg>(CaptureState {}, Env { platform }, draw_focus_capture, on_capture)
+        off.focus("first")
+        off.blur("first")
+        assert off.app.capture.steps.is_empty()
+    }
+}

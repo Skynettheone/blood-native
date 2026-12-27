@@ -1,7 +1,7 @@
 import { findBlood } from '../tools/toolchain.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -197,4 +197,34 @@ test('a stalled probe returns its seed and partial counts without claiming a pas
     assert.equal(found.exploration.invalid, 0)
     assert.notDeepEqual(found.sample.steps, trace.steps)
   }
+})
+
+test('focus and blur replay emits stable paths only and keeps older traces valid', t => {
+  const fields = { version: 1, steps: [['focus', 'first'], ['blur', 'first'], ['focus', 'second'], ['blur', 'second']], expect: ['done', 'Done'] }
+  const generated = regression(fields)
+  for (const [kind, path] of fields.steps) assert.ok(generated.includes('t.' + kind + '(' + JSON.stringify(path) + ')'))
+  assert.doesNotMatch(generated, /sample-password-456|sample-secret-123/)
+  assert.throws(() => regression({ ...fields, steps: [['focus', 'first', 'sample-password-456']] }))
+  assert.throws(() => regression({ ...fields, steps: [['blur', 'bad path']] }))
+  assert.doesNotThrow(() => regression(trace))
+  const dir = mkdtempSync(join(tmpdir(), 'bn-focus-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'src'))
+  cpSync(join(root, 'src/package.blood'), join(dir, 'src/package.blood'))
+  writeFileSync(join(dir, 'package.json'), '{}')
+  writeFileSync(join(dir, 'src/main.blood'), `namespace app
+@derive(Eq, std.Json)
+pub struct State {}
+@derive(Eq)
+pub enum Msg { Typed(str) }
+pub fn on(mut _: State, move _: Msg, mut _: native.Cmds<Msg>) {}
+pub fn draw(_: State, mut v: native.View<Msg>) {
+    v.field("first", "", native.Field {}, native.Style {}) { move text => .Typed(move text) }
+    v.field("second", "", native.Field { secure: true }, native.Style {}) { move text => .Typed(move text) }
+    v.text("done", "Done", native.Style {})
+}
+`)
+  const result = replay(dir, fields)
+  assert.equal(result.status, 'passed')
+  assert.doesNotMatch(result.test, /sample-password-456|sample-secret-123/)
 })

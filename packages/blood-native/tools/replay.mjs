@@ -30,7 +30,7 @@ function action(step, index, steps) {
     check(Number.isInteger(value) && value >= 0 && value <= 5000, 'Expected 0–5000 ms')
     return ['t.wait(' + value + '.0)']
   }
-  check(['tap', 'pull', 'swipe_back', 'press', 'release', 'cancel', 'open_tab'].includes(kind), 'Unsupported action')
+  check(['tap', 'pull', 'swipe_back', 'press', 'release', 'cancel', 'open_tab', 'focus', 'blur'].includes(kind), 'Unsupported action')
   if (kind === 'release' && steps[index - 1]?.[0] === 'wait' && steps[index - 2]?.[0] === 'press' && steps[index - 2][1] === value) {
     return ['t.release(' + target(value) + ')']
   }
