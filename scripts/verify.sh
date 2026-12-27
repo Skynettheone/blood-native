@@ -29,12 +29,11 @@ resolve_blood() {
   fi
 
   if [[ -z "${BLOOD:-}" && ( ! -f "$candidate" || ! -x "$candidate" ) ]]; then
-    if command -v blood >/dev/null 2>&1; then
-      candidate="$(command -v blood)"
-    elif [[ -n "${HOME:-}" && -x "$HOME/.blood/bin/blood" ]]; then
-      candidate="$HOME/.blood/bin/blood"
-    elif [[ -n "${HOME:-}" && -x "$HOME/.local/bin/blood" ]]; then
-      candidate="$HOME/.local/bin/blood"
+    candidate="$(command -v blood || true)"
+    if [[ -n "${HOME:-}" && ( ! -f "$candidate" || ! -x "$candidate" ) ]]; then
+      for candidate in "$HOME/.blood/bin/blood" "$HOME/.local/bin/blood"; do
+        if [[ -f "$candidate" && -x "$candidate" ]]; then break; fi
+      done
     fi
   fi
 
