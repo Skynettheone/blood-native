@@ -93,3 +93,61 @@ test('a reply that arrives after leaving the camera page is dropped', async () =
   assert.ok(app.says('Open Settings'))
   assert.equal(waiting.length, 0)
 })
+
+const preview = () => app.node((node) => node.props.facing !== undefined)!
+const scanned = async (event: object) => {
+  app.fabric.send(preview(), 'topBarcodeScanned', event)
+  await wait(20)
+}
+const code = { type: 'qr', data: 'made-up code', bounds: { origin: { x: 1, y: 2 }, size: { width: 3, height: 4 } } }
+const scannerProps = () => Object.keys(preview().props).filter((key) => /barcode/i.test(key))
+
+test('the camera preview listens for a code only when asked and delivers it once', async () => {
+  await back()
+  await app.tap('CAMERA')
+  await (await next('request'))({ granted: true })
+  assert.deepEqual(scannerProps(), [])
+  await scanned(code)
+  assert.ok(!app.says('made-up code'))
+
+  await app.tap('Scan a code')
+  assert.equal(preview().props.barcodeScannerEnabled, true)
+  assert.deepEqual(preview().props.barcodeScannerSettings, { barcodeTypes: ['qr'] })
+  assert.equal(preview().props.onBarcodeScanned, true)
+
+  await scanned(code)
+  await scanned({ ...code, data: 'another code' })
+  await scanned(code)
+  assert.ok(!app.says('another code'))
+  assert.equal(app.texts().filter((text) => text === 'made-up code').length, 1)
+  assert.equal(preview().props.barcodeScannerEnabled, false)
+  assert.equal(preview().props.onBarcodeScanned, undefined)
+})
+
+test('leaving the camera page drops the scanner and an old code', async () => {
+  await app.tap('Scan again')
+  await back()
+  assert.ok(!preview())
+
+  await app.tap('CAMERA')
+  await (await next('request'))({ granted: true })
+  assert.deepEqual(scannerProps(), [])
+  await app.tap('Scan a code')
+  await leaveAndReturn()
+  await (await next('get'))({ granted: true })
+  assert.deepEqual(scannerProps(), [])
+  assert.equal(preview().props.onBarcodeScanned, undefined)
+
+  await scanned(code)
+  assert.ok(!app.says('made-up code'))
+  await app.tap('Scan a code')
+  await scanned(code)
+  assert.ok(app.says('made-up code'))
+})
+
+test('a denied camera offers no scanner', async () => {
+  await leaveAndReturn()
+  await (await next('get'))(blocked)
+  assert.ok(!preview())
+  assert.ok(!app.says('Scan a code') && !app.says('Scan again'))
+})

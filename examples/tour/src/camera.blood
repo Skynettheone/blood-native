@@ -5,6 +5,20 @@ pub const CAMERA: i64 = 14
 @derive(Copy, Eq, std.Json)
 pub enum Lens { Check, Recheck, Back, Front, Denied, Blocked, Unavailable, Missing, Paused }
 
+@derive(Copy, Eq, std.Json)
+pub enum Scan { Never, Listening, Stopped }
+
+@derive(std.Json)
+pub struct Scanner {
+    mode: Scan = .Never
+    code: str = ""
+}
+
+@derive(std.Json)
+priv struct Barcode {
+    data: str
+}
+
 @derive(std.Json)
 priv struct Permission {
     granted: bool
@@ -17,6 +31,40 @@ priv fn lens_after(r: native.Reply) -> Lens {
     let permission = std.json.decode<Permission>(r.body) catch { _ => return .Unavailable }
     if permission.granted { return .Back }
     if permission.canAskAgain is .Some(true) { .Denied } else { .Blocked }
+}
+
+pub fn Lens.previews(lens: Lens) -> bool { lens is .Back | .Front }
+
+pub fn Scanner.stop(mut scanner: Scanner) {
+    if scanner.mode is .Listening { scanner.mode = .Stopped }
+}
+
+pub fn Scanner.hear(mut scanner: Scanner, body: str) {
+    if !(scanner.mode is .Listening) { return }
+    let found = std.json.decode<Barcode>(body) catch { _ => return }
+    if found.data.is_empty() { return }
+    scanner.code = found.data.clone()
+    scanner.mode = .Stopped
+}
+
+priv fn preview_props(front: bool, mode: Scan) -> str {
+    let facing = if front { "front" } else { "back" }
+    let scanning = match mode {
+        .Never => ""
+        .Listening => ",\"barcodeScannerSettings\":{\"barcodeTypes\":[\"qr\"]},\"barcodeScannerEnabled\":true"
+        .Stopped => ",\"barcodeScannerEnabled\":false"
+    }
+    "{\"facing\":\"$facing\",\"mode\":\"picture\",\"mute\":true,\"active\":true$scanning}"
+}
+
+priv fn scanning(s: State, mut v: native.View<Msg>, look: Look) {
+    let listening = s.scanner.mode is .Listening
+    let words = if listening { "Point the camera at a QR code." } else { s.scanner.code.clone() }
+    if !words.is_empty() {
+        v.lines("code", words, 4, native.Style { color: look.ink, text_align: .Center, font_size: 18.0, line_height: 25.0, padding_x: 28.0 })
+    }
+    let label = if listening { "Stop scanning" } else if s.scanner.code.is_empty() { "Scan a code" } else { "Scan again" }
+    action(mut v, look, "scan", label, .Scan(!listening), look.button())
 }
 
 pub fn camera(s: State, mut v: native.View<Msg>, look: Look) {
@@ -44,11 +92,14 @@ pub fn camera(s: State, mut v: native.View<Msg>, look: Look) {
             }
             .Back | .Front => {
                 let front = s.camera is .Front
-                let facing = if front { "front" } else { "back" }
-                v.native("preview", "ExpoCamera", "{\"facing\":\"$facing\",\"mode\":\"picture\",\"mute\":true,\"active\":true}", native.Style { flex: 1.0 }) { v =>
+                v.native("preview", "ExpoCamera", preview_props(front, s.scanner.mode), native.Style { flex: 1.0 }) { v =>
+                    if s.scanner.mode is .Listening {
+                        v.on_event("onBarcodeScanned") { move r => .Code(r.body.clone()) }
+                    }
                     v.on_event("onMountError") { move _ => .LensState(.Unavailable) }
                     v.on_event("onMissing") { move _ => .LensState(.Missing) }
                 }
+                scanning(s, mut v, look)
                 action(mut v, look, "flip", "Flip camera", .LensState(if front { .Back } else { .Front }), look.button())
             }
         }
