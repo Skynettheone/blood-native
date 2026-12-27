@@ -30,7 +30,9 @@ const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 const writeJson = (path: string, value: object) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 const dependenciesOf = (folder: string) => readJson(join(repository, folder, 'package.json')).dependencies as Record<string, string>
 const tour = dependenciesOf('examples/tour')
-const examples = readdirSync(join(repository, 'examples')).flatMap((name) => Object.keys(dependenciesOf(join('examples', name))))
+const examples = readdirSync(join(repository, 'examples'))
+  .filter((name) => existsSync(join(repository, 'examples', name, 'package.json')))
+  .flatMap((name) => Object.keys(dependenciesOf(join('examples', name))))
 const extras = [...new Set(examples)].filter((name) => !(name in dependenciesOf('template')))
 const autolinking = (args: string[], cwd: string) => {
   const expo = createRequire(join(cwd, 'package.json')).resolve('expo/package.json')
