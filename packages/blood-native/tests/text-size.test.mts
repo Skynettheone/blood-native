@@ -30,7 +30,7 @@ class FakeElement {
 }
 
 function page(t: TestContext) {
-  const names = ['document', 'window', 'matchMedia', 'addEventListener', 'dispatchEvent', 'devicePixelRatio']
+  const names = ['document', 'window', 'matchMedia', 'addEventListener', 'dispatchEvent', 'devicePixelRatio', 'getComputedStyle', 'MutationObserver']
   const scope = globalThis as unknown as Record<string, unknown>
   const before = names.map((name) => scope[name])
   t.after(() => names.forEach((name, at) => { scope[name] = before[at] }))
@@ -44,6 +44,11 @@ function page(t: TestContext) {
     addEventListener: () => {},
     dispatchEvent: (event: Event) => view.dispatchEvent(event),
     devicePixelRatio: 1,
+    getComputedStyle: () => ({ direction: 'ltr' }),
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
   })
   return vars
 }
