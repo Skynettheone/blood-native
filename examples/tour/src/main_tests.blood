@@ -251,8 +251,9 @@ test "the numbered menu groups motion, native controls and more demos" {
     assert t.prop("$path/12/name", "color") == t.prop("$path/11/name", "color")
     assert t.text("$path/group4/title") == "Native controls"
     assert t.text("$path/13/index") == "05."
-    assert t.text("$path/group9/title") == "More demos"
-    assert t.text("$path/7/index") == "14."
+    assert t.text("$path/15/index") == "07."
+    assert t.text("$path/group10/title") == "More demos"
+    assert t.text("$path/7/index") == "15."
 }
 
 test "SwiftUI actions open demos and the picker sets the shared blood type" {
@@ -504,4 +505,48 @@ test "the back arrow points the way the layout runs" {
             assert t.prop("nav/deep2/page/back/line", "d") == points
         }
     }
+}
+
+test "the map moves and its drops answer while a place is open" {
+    let t = opened()
+    t.tap("nav/home/page/15")
+    t.tap("nav/page/page/map/pin1")
+    assert t.text("nav/place/page/name") == "Old Town"
+    t.settle()
+    let shown = t.prop("nav/page/page/map", "transform")
+    t.drag("nav/page/page/map", 60.0, 40.0, 200.0)
+    t.settle()
+    assert t.prop("nav/page/page/map", "transform") != shown
+    assert t.text("nav/place/page/name") == "Old Town"
+    t.scroll_to("nav/place/page", 80.0)
+    t.tap("nav/page/page/map/pin2")
+    assert t.text("nav/place/page/name") == "Riverside"
+    assert t.screen.commands[t.screen.commands.len() - 1].ends_with("scrollTo [0.0,0.0,false]")
+    t.swipe_back("nav/place")
+    assert !t.has("nav/place")
+    assert t.has("nav/page/page/map")
+    t.back()
+    assert !t.has("nav/page")
+}
+
+test "back closes the place before the map" {
+    let t = opened()
+    t.tap("nav/home/page/15")
+    t.tap("nav/page/page/map/pin0")
+    t.back()
+    assert !t.has("nav/place")
+    assert t.has("nav/page/page/map")
+}
+
+test "the map stops at its edges" {
+    let t = opened()
+    t.tap("nav/home/page/15")
+    let map = "nav/page/page/map"
+    t.press(map)
+    t.move_by(map, 2000.0, 2000.0, 300.0)
+    assert t.app.state.map.x == 0.0 && t.app.state.map.y == 0.0
+    assert t.prop(map, "transform") == ""
+    t.release(map)
+    t.drag("nav/page/page/map", -3000.0, -3000.0, 300.0)
+    assert t.app.state.map.x == 393.0 - 900.0 && t.app.state.map.y == 852.0 - 1200.0
 }

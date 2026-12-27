@@ -456,6 +456,18 @@ v.stack("nav") { v =>
 
 `on_back` is sent for the back button, the swipe, Android's back gesture and a sheet that is pulled down. Your `on` then changes the state so the screen is not drawn any more. `presentation` is `.Push`, `.Modal`, `.Sheet` or `.FullScreen`. A sheet can hide the short line at its top with `grabber: false`; it can still be pulled down.
 
+A sheet dims the page behind it and takes every touch. With `nonmodal: true` the page stays bright and in reach, so a map can move while the sheet shows a place. With `half: true` that counts for the lower half only: pulled up, the sheet dims and blocks the page like any other. A tap on the page doesn't close a nonmodal sheet, so leave a way out besides the swipe.
+
+```blood
+v.stack("map") { v =>
+    v.screen("streets", native.Screen { header: false }) { v => v.button("save", "Save", .Save, BUTTON) }
+    v.screen("place", native.Screen { presentation: .Sheet, half: true, nonmodal: true }) { v =>
+        v.on_back(.Close)
+        v.text("name", "Harbor", native.Style {})
+    }
+}
+```
+
 `left` puts a button on the left of the bar, and `v.on_left` is its message, like `right` and `v.on_right`. `title_color` is the color of the title. `back` is the text next to the back arrow on iOS, which has none without it. `background` is the color of the page. `header: false` leaves the bar out.
 
 ```blood
@@ -812,7 +824,7 @@ test "adding a person" {
 
 | Call | What it does |
 | --- | --- |
-| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it and `press_problem` names the blocker |
+| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it, unless it is `nonmodal`, and `press_problem` names the blocker |
 | `hold` | Press the view at a path long enough for a long press, and lift |
 | `press_with`, `release_with` | The same with one of several fingers, by number |
 | `drag(path, x, y, ms)` | Move a finger over a view and lift it |

@@ -97,6 +97,10 @@ function correct(field: HTMLInputElement, text: string | null, start: number, en
   if (active && start >= 0) field.setSelectionRange(start, end < 0 ? start : end)
 }
 
+function nonmodal({ props }: Node): boolean {
+  return props.stackPresentation === 'formSheet' && props.sheetLargestUndimmedDetent >= 0
+}
+
 export class DomFabric {
   private send: Send = () => {}
   private animation: Props | null = null
@@ -227,7 +231,7 @@ export class DomFabric {
     else if (family.view === 'RNSScreenStackHeaderConfig') this.header(node, element as HTMLElement)
     else this.arrange(family.inner ?? element, node.children.map((child) => this.show(child)), family.view)
     if (family.view === 'RNSTabsHostIOS') this.tabs(node, element as HTMLElement)
-    if (family.view === 'RNSScreenStack') node.children.forEach((child, at) => ((child.family.element as HTMLElement).inert = at < node.children.length - 1))
+    if (family.view === 'RNSScreenStack') node.children.forEach((child, at) => ((child.family.element as HTMLElement).inert = !node.children.slice(at + 1).every(nonmodal)))
     const moved = row?.isConnected ? below(element, row) - from : 0
     if (moved) element.scrollTop += moved / this.zoom()
     family.shown = node

@@ -39,6 +39,7 @@ pub struct State {
     stay: bool = false
     read: i64 = -1
     deck: Deck = Deck {}
+    map: Map = Map {}
 }
 
 @derive(Eq)
@@ -93,9 +94,12 @@ pub enum Msg {
     Loose(native.Drag, f32)
     Throw
     Loosen(f32)
+    Pan(native.Drag, f32, f32)
+    Place(i64, f32, f32)
+    ClosePlace
 }
 
-pub const PAGES: [str; 15] = ["SPRINGS", "LISTS", "SHEETS", "STYLE", "SCREENS", "HAPTICS", "EVENTS", "VIDEO", "TABS", "FEED", "CARDS", "PULSE", "LIQUID", "CONTROLS", "CAMERA"]
+pub const PAGES: [str; 16] = ["SPRINGS", "LISTS", "SHEETS", "STYLE", "SCREENS", "HAPTICS", "EVENTS", "VIDEO", "TABS", "FEED", "CARDS", "PULSE", "LIQUID", "CONTROLS", "CAMERA", "PLACES"]
 const TABS: i64 = 8
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
@@ -171,6 +175,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.playing = false
             s.video_ready = false
             s.tab = 0
+            s.map = Map {}
         }
         .Close => {
             s.camera = .Check
@@ -250,6 +255,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             cmds.haptic(.Light)
         }
         .Loosen(to) => { s.deck.loosen(to) }
+        .Pan(drag, width, height) => { s.map.pan(drag, width, height) }
+        .Place(i, width, height) => {
+            if s.map.open >= 0 && s.map.open != i { cmds.jump_to("nav/place/page", 0.0) }
+            s.map.show(i, width, height)
+            cmds.haptic(.Select)
+        }
+        .ClosePlace => { s.map.open = -1 }
     }
 }
 
@@ -282,6 +294,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                 7 => video(s, mut v, look)
                 8 => tabs(s, mut v, look)
                 9 => feed(s, mut v, look)
+                15 => places(s, mut v, look)
                 14 => camera(s, mut v, look)
                 13 => controls(s, mut v, look)
                 12 => liquid(s, mut v)
@@ -293,6 +306,12 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
             v.screen("deep$i", native.Screen { tint: look.blood, background: look.paper }) { v =>
                 v.on_back(.Close)
                 screens(i, mut v, look)
+            }
+        }
+        if s.map.open >= 0 {
+            v.screen("place", native.Screen { presentation: .Sheet, half: true, nonmodal: true, background: look.paper.mix(look.line, 0.6) }) { v =>
+                v.on_back(.ClosePlace)
+                place(s.map.open.to_u64(), mut v, look)
             }
         }
         if s.sheet {

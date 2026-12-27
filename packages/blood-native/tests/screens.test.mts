@@ -10,6 +10,7 @@ class FakeElement {
   dataset: Record<string, string> = {}
   style: Record<string, string> = {}
   slides: string[] = []
+  inert = false
   finish = () => {}
   get isConnected(): boolean {
     return this.parentElement !== null
@@ -75,6 +76,25 @@ test('screens and sheets slide in and out', async (t) => {
     await new Promise(setImmediate)
     assert.equal(screens().length, 1)
   }
+})
+
+test('only a nonmodal sheet leaves the screens behind it in reach', (t) => {
+  const { screen, show, screens } = preview(t, true)
+  const inert = () => screens().map((element) => element.inert)
+  const modal = screen(3, { ...SHEET, sheetLargestUndimmedDetent: -1 })
+  const nonmodal = screen(4, { ...SHEET, sheetLargestUndimmedDetent: 0 })
+  show(nonmodal)
+  assert.deepEqual(inert(), [false, false])
+  show(modal)
+  assert.deepEqual(inert(), [true, false])
+  show(modal, nonmodal)
+  assert.deepEqual(inert(), [true, false, false])
+  show(nonmodal, modal)
+  assert.deepEqual(inert(), [true, true, false])
+  show(screen(5, { stackPresentation: 'push', sheetLargestUndimmedDetent: 0 }))
+  assert.deepEqual(inert(), [true, false])
+  show()
+  assert.deepEqual(inert(), [false])
 })
 
 test('screens and sheets come and go at once with less motion', (t) => {
