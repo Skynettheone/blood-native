@@ -483,7 +483,32 @@ pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
 }
 
 pub fn View.checked<Msg>(mut v: View<Msg>, on: bool) {
-    v.set_json(v.parent(), K_ACCESSIBILITY_STATE, if on { "{\"checked\":true}" } else { "{\"checked\":false}" })
+    v.say_state(F_CHECKED, F_UNCHECKED, on)
+}
+
+pub fn View.selected<Msg>(mut v: View<Msg>, on: bool) {
+    v.say_state(F_SELECTED, F_UNSELECTED, on)
+}
+
+pub fn View.disabled<Msg>(mut v: View<Msg>, on: bool) {
+    v.say_state(F_DISABLED, F_ENABLED, on)
+}
+
+priv fn View.say_state<Msg>(mut v: View<Msg>, yes: u32, no: u32, on: bool) {
+    let i = v.parent()
+    let at = i.to_u64()
+    let flags = (v.tree.nodes[at].flags & ~(yes | no)) | if on { yes } else { no }
+    v.tree.nodes[at].flags = flags
+    let checked = state_part("checked", flags & F_CHECKED != 0, flags & F_UNCHECKED != 0)
+    let selected = state_part("selected", flags & F_SELECTED != 0, flags & F_UNSELECTED != 0)
+    let disabled = state_part("disabled", flags & F_DISABLED != 0, flags & F_ENABLED != 0)
+    let parts = "$checked$selected$disabled"
+    let inside = parts[1..parts.len()]
+    v.set_json(i, K_ACCESSIBILITY_STATE, "{$inside}")
+}
+
+priv fn state_part(name: str, yes: bool, no: bool) -> str {
+    if yes { ",\"$name\":true" } else if no { ",\"$name\":false" } else { "" }
 }
 
 pub struct Value {

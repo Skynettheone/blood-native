@@ -206,6 +206,18 @@ v.row("news", native.Style { padding: 16.0 }) { v =>
 }
 ```
 
+`v.selected` says if a tab is chosen, and `v.disabled` if a button can't be pressed right now. They only tell the screen reader. So leave `v.on_press` out while a button is off, and give the button a label, so that a screen reader still stops at it:
+
+```blood
+v.row("send", native.Style { opacity: if s.news { 1.0 } else { 0.4 } }) { v =>
+    if s.news { v.on_press(.Save) }
+    v.role(.Button)
+    v.label("Send")
+    v.disabled(!s.news)
+    v.text("title", "Send", native.Style {})
+}
+```
+
 `press_area` lets a press start that many points outside of the view, on every side. The view looks the same and nothing around it moves, which suits a small cross. Here a view of 20 points reacts like one of 44:
 
 ```blood

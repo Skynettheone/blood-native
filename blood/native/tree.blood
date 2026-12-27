@@ -13,6 +13,12 @@ pub const F_CLOSED: u32 = 128
 pub const F_FOREIGN: u32 = 256
 pub const F_DRAG: u32 = 512
 pub const F_HALF_SHEET: u32 = 1024
+pub const F_CHECKED: u32 = 2048
+pub const F_UNCHECKED: u32 = 4096
+pub const F_SELECTED: u32 = 8192
+pub const F_UNSELECTED: u32 = 16384
+pub const F_DISABLED: u32 = 32768
+pub const F_ENABLED: u32 = 65536
 
 pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH | F_FOREIGN
 
