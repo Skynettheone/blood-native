@@ -9,6 +9,10 @@ class FakeElement {
   children: FakeElement[] = []
   firstElementChild = null
   style = {}
+  listeners = new Map<string, () => void>()
+  text = ''
+  selectionStart = 0
+  selectionEnd = 0
   set maxLength(value: number) {
     if (value < 0) throw new RangeError('maxLength is negative')
     this.setAttribute('maxlength', String(value))
@@ -22,17 +26,43 @@ class FakeElement {
   insertBefore(child: FakeElement) {
     this.children = [child]
   }
-  addEventListener() {}
+  addEventListener(type: string, run: () => void) {
+    this.listeners.set(type, run)
+  }
+  get value() {
+    return this.text
+  }
+  set value(text: string) {
+    this.text = text
+    this.setSelectionRange(text.length, text.length)
+  }
+  setSelectionRange(start: number, end: number) {
+    this.selectionStart = Math.min(start, this.text.length)
+    this.selectionEnd = Math.min(end, this.text.length)
+  }
+  get selection() {
+    return [this.text, this.selectionStart, this.selectionEnd]
+  }
+  enter(text: string, at: number) {
+    this.value = text
+    this.setSelectionRange(at, at)
+    this.listeners.get('input')!()
+  }
 }
 
-const shown = (t: TestContext, name: string, given: Record<string, unknown>[]) => {
-  const page = { document: { createElement: () => new FakeElement() }, addEventListener: () => {} }
+const preview = (t: TestContext) => {
+  const page = { document: { createElement: () => new FakeElement(), activeElement: null as FakeElement | null }, addEventListener: () => {} }
   const before = Object.fromEntries(Object.keys(page).map((name) => [name, (globalThis as any)[name]]))
   Object.assign(globalThis, page)
   t.after(() => Object.assign(globalThis, before))
   const root = new FakeElement()
   const dom = new DomFabric(root as any, { top: 0, bottom: 0 })
-  let field = dom.createNode(1, 'TextInput', 1, {}, {})
+  return { page, root, dom, field: dom.createNode(1, 'TextInput', 1, {}, {}) }
+}
+
+const shown = (t: TestContext, name: string, given: Record<string, unknown>[]) => {
+  const { root, dom, field: first } = preview(t)
+  let field = first
   return given.map((props) => {
     field = dom.cloneNodeWithNewProps(field, props)
     dom.completeRoot(1, [field])
@@ -55,4 +85,64 @@ test('the browser knows what a field is for, until it is for nothing', (t) => {
   assert.deepEqual(shown(t, 'autocomplete', purposes.map((textContentType) => ({ textContentType }))), [
     'username', 'current-password', 'new-password', 'email', 'one-time-code', undefined,
   ])
+})
+
+const typing = (t: TestContext) => {
+  const { page, root, dom, field } = preview(t)
+  const edits: string[] = []
+  dom.registerEventHandler((_, type, { text }) => void (type === 'topChange' && edits.push(text)))
+  dom.completeRoot(1, [field])
+  const input = root.children[0]
+  page.document.activeElement = input
+  const answer = (...args: unknown[]) => {
+    dom.dispatchCommand(field, 'setTextAndSelection', args)
+    return input.selection
+  }
+  return { page, input, edits, answer }
+}
+
+test('the cursor stays in the middle of a word that the app changes', (t) => {
+  const { input, edits, answer } = typing(t)
+  input.enter('bloxod', 4)
+  assert.deepEqual(answer(1, 'BLOXOD', -1, -1), ['BLOXOD', 4, 4])
+  input.enter('BLOXyOD', 5)
+  assert.deepEqual(answer(2, 'BLOX-YOD', -1, -1), ['BLOX-YOD', 6, 6])
+  input.enter('BLOX-YO!D', 8)
+  assert.deepEqual(answer(3, 'BLOX-YOD', -1, -1), ['BLOX-YOD', 7, 7])
+  assert.deepEqual(edits, ['bloxod', 'BLOXyOD', 'BLOX-YO!D'])
+})
+
+test('an answer to older typing changes neither the text nor the cursor', (t) => {
+  const { input, answer } = typing(t)
+  input.enter('bload', 3)
+  input.enter('blooad', 4)
+  assert.deepEqual(answer(1, 'BLOAD', -1, -1), ['blooad', 4, 4])
+  assert.deepEqual(answer(1, null, 0, 6), ['blooad', 4, 4])
+  assert.deepEqual(answer(2, 'BLOOAD', -1, -1), ['BLOOAD', 4, 4])
+})
+
+test('a selection stays on its words and stops at the start of a shorter text', (t) => {
+  const { input, answer } = typing(t)
+  input.enter('one two three', 13)
+  input.setSelectionRange(4, 7)
+  assert.deepEqual(answer(1, '1 two three', -1, -1), ['1 two three', 2, 5])
+  assert.deepEqual(answer(1, 'three', -1, -1), ['three', 0, 0])
+  assert.deepEqual(answer(1, '', -1, -1), ['', 0, 0])
+})
+
+test('the app can say where the selection is, without an edit', (t) => {
+  const { input, edits, answer } = typing(t)
+  input.enter('blood', 5)
+  assert.deepEqual(answer(1, null, 1, 3), ['blood', 1, 3])
+  assert.deepEqual(answer(1, 'native', 2, -1), ['native', 2, 2])
+  assert.deepEqual(edits, ['blood'])
+})
+
+test('a field without focus gets its text and is left alone', (t) => {
+  const { page, input, answer } = typing(t)
+  input.enter('blood', 2)
+  page.document.activeElement = null
+  input.setSelectionRange = () => assert.fail('Safari would focus the field')
+  Object.defineProperty(input, 'value', { set(text: string) { this.text = text }, get() { return this.text } })
+  assert.equal(answer(1, 'native', 0, 3)[0], 'native')
 })
