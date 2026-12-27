@@ -64,6 +64,7 @@ node packages/blood-native/bin/blood-native.mjs new ../try-it
 - `packages/blood-native/tests` compile the template and the examples and run them in Node on a fake Fabric. They cover the host, hot reload, the tools and what npm gets.
 - `examples/*/src/main_tests.blood` test each app the way its author would.
 - `npm run test:docs` compiles the Blood examples in the README, the guide and the template's AGENTS.md.
+- `npm run test:packages` packs the library, makes new apps from the package and installs them, on their own and in a workspace. It asks Expo which native packages each app links on iOS and Android. It downloads packages, so `npm test` leaves it out. Run it after a change to the dependencies of the library or the template.
 
 None of them needs a phone. A change that is about looks or touch also needs a look on one: say in the pull request which system and version you used, and add a screenshot.
 

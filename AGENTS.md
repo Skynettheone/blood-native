@@ -32,6 +32,7 @@ npm run test:blood     # the library, in Blood
 npm run test:host      # the compiled template and examples on a fake Fabric, in Node
 npm run test:examples  # each app's own tests
 npm run test:docs      # the Blood examples in the docs
+npm run test:packages  # which native packages a new app links, needs the network, not part of npm test
 npm run check          # TypeScript
 npm run names          # writes blood/native/names.blood after a change to scripts/names.mts
 ```
