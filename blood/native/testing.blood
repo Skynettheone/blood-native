@@ -349,7 +349,12 @@ priv fn Test.cancel_covered_press<S: std.Storable, Msg: std.Clone + std.Storable
     let covered_drag = t.app.grab.live && !t.app.view.tree.inside(t.app.view.tree.find(t.app.grab.id), id)
     if !covered_press && !covered_drag { return }
     if covered_press && !covered_drag && t.app.grab.live {
+        // The previous step already reached the mirror. Apply only the
+        // press timer cancellations, then redraw without cancelling the drag.
+        t.app.out.words.clear()
         t.app.touch_cancel()
+        t.screen.run(t.app.out.words)
+        t.step_raw(Wire {})
         return
     }
     // A valid sheet press may also pick up an unmoved drag on an outer container.
