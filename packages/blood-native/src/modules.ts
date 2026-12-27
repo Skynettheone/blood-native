@@ -7,7 +7,7 @@ export const rebuild = 'If it comes from a package, add the package and build th
 
 export interface Place {
   name: string
-  advice?: string
+  advice?(module: string): string
   builtIn(module: string, method: string): Method | undefined
   find(module: string): Module | null | undefined
 }
@@ -57,7 +57,7 @@ export class Modules {
   }
 
   private missing(module: string, method: string, found: boolean, answer: Answer): void {
-    const advice = !found && this.place.advice ? `. ${this.place.advice}` : ''
-    answer(false, 404, `${module}.${method} is not in ${this.place.name}${advice}`)
+    const advice = found ? '' : this.place.advice?.(module)
+    answer(false, 404, `${module}.${method} is not in ${this.place.name}${advice ? `. ${advice}` : ''}`)
   }
 }
