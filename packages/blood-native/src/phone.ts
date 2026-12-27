@@ -12,6 +12,7 @@ function advice(module: string): string {
 
 export interface Memory {
   measured?: Measured
+  windowHeight?: number
 }
 
 function initialMetrics(): Measured | undefined {
@@ -26,7 +27,10 @@ function fitsWindow(metrics: Measured): boolean {
   return frame !== undefined && Math.abs(frame.width - Dimensions.get('window').width) <= 1
 }
 
-function firstMetrics({ measured }: Memory): Measured {
+function firstMetrics({ measured, windowHeight }: Memory): Measured {
+  if (measured && fitsWindow(measured) && windowHeight !== undefined && Math.abs(windowHeight - Dimensions.get('window').height) > 1) {
+    return { insets: measured.insets }
+  }
   const known = [measured, initialMetrics()].filter((metrics) => metrics !== undefined)
   return known.find(fitsWindow) ?? { insets: known[0]?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 } }
 }
@@ -106,6 +110,7 @@ export class Phone implements Device {
     this.insets = event.insets
     if (!event.frame || event.frame.width <= 0) return
     this.frame = event.frame
+    this.memory.windowHeight = Dimensions.get('window').height
     this.memory.measured = { insets: event.insets, frame: event.frame }
   }
 

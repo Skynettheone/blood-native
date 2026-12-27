@@ -269,6 +269,10 @@ fn Runtime.dispatch<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runti
                     let token = r.set_timer(ms)
                     r.timers.push(Timer<Msg> { token, msg: move msg })
                 }
+                .ScrollTo { id, x, y, animated, row } => {
+                    r.pending.retain { prior => if prior is .Return { spot } { spot.id != id.bits } else { true } }
+                    r.pending.push(.ScrollTo { id, x, y, animated, row })
+                }
                 other => r.pending.push(move other)
             }
         }
@@ -555,7 +559,7 @@ priv fn Runtime.end_press<S: std.Storable, Msg: std.Clone + std.Storable>(mut r:
     r.press = Press {}
 }
 
-priv fn Runtime.touch_cancel<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+fn Runtime.touch_cancel<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
     if !r.press.live { return }
     r.end_press()
     r.hold(Id {})

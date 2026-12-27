@@ -484,3 +484,25 @@ test "a sheet button remains pressable inside an ancestor drag container" {
         assert t.app.state.outside == 1
     }
 }
+
+priv fn draw_drag_in_sheet(s: SheetPressState, mut v: View<SheetPressMsg>) {
+    v.col("outer", Style {}) { v =>
+        v.on_press(.Outside)
+        v.stack("nav") { v =>
+            v.screen("home", Screen {}) { v => v.text("text", "Home", Style {}) }
+            v.screen("sheet", Screen { presentation: .Sheet }) { v =>
+                v.col("handle", Style {}) { v => v.on_drag { _ => .Inside } }
+            }
+        }
+    }
+}
+
+test "a drag in a sheet ignores a press on the outer container" {
+    for platform in [Platform.Ios, .Android, .Web] {
+        let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_drag_in_sheet, on_sheet_press)
+        t.drag("outer/nav/sheet/handle", 60.0, 0.0, 100.0)
+        assert t.app.state.inside > 0
+        assert t.app.state.outside == 0
+        assert t.press_problem == ""
+    }
+}

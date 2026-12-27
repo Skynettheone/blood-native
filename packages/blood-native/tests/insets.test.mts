@@ -116,3 +116,11 @@ test('a root mounted again after a rotation draws the new edges at once, and an 
   assert.ok(app.fabric.sketch().includes('"paddingBottom":45'))
   assert.ok(held)
 })
+
+test('a height-only resize drops the old frame and keeps the measured edges', (t) => {
+  knows(t, portrait)
+  const memory = {}
+  new Phone(new Services(), memory).measured(portrait)
+  turn(t, 393, 600)
+  assert.deepEqual(first(memory), { width: 393, height: 600, insets: portrait.insets })
+})

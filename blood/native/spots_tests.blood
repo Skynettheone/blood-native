@@ -285,3 +285,14 @@ test "a list too short to scroll still draws the rows it gets after a jump" {
         }
     }
 }
+
+test "an explicit scroll replaces the pending return for its list" {
+    let t = spot_test(SpotState {}, .Android)
+    t.scroll_to("rows", 100_120.0)
+    let next = reopened(t, SpotState {}, .Android)
+    assert !next.app.pending.is_empty()
+    next.app.dispatch(.Far, on_spot)
+    for command in next.app.pending { assert !(command is .Return) }
+    next.settle()
+    assert next.has("rows/5000")
+}
