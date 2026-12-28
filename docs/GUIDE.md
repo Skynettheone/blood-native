@@ -722,6 +722,8 @@ services.add('heart', {
 
 The browser preview runs `index.js` too, but it can't load packages. Get those with `require` inside a function, as `examples/tour/index.js` does, and the rest of your modules works there.
 
+The optional `expo-calendar` package is used in [`examples/calendar`](../examples/calendar), which lists the events of one day and asks for access only there. Work out where a day begins and ends in a module of your own, in JavaScript, where the phone's time zone rules are known.
+
 Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone.
 
 ## Native views
