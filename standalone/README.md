@@ -45,9 +45,43 @@ plasma run android examples/tour emulator-5580
 
 If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID"`. To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
 
-Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Data from the old shared Tour container stays there and is not migrated.
+Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Unnamed apps use `plasmalocal-<hash>`. Regenerate development links that used `plasmalocal<hash>` before the separator was added. The app ID stays the same. Data from the old shared Tour container stays there and is not migrated.
 
-These are development shells. See the [release checklist](../docs/PLASMA-READINESS.md). All builds still include Tour's resources and native module declarations. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
+## App permissions and version
+
+New projects start with an empty `plasma.json`. This excludes Tour media and fonts, keeps Android internet and network status access, and disables six sensitive module groups. Existing projects without this file still use the Tour configuration. Add `{}` beside `plasma.name` to start with the minimal profile. Python 3 reads the file during the build.
+
+For example, the [voice app](voice/plasma.json) needs the microphone. A versioned build can use the following settings.
+
+```json
+{
+  "version": "1.0.0",
+  "build": 1,
+  "permissions": {
+    "microphone": "Record a memo when you tap Record."
+  }
+}
+```
+
+Use a short purpose for each of `camera`, `microphone`, `biometrics`, `location`, `motion` and `notifications` that the app uses. Rebuild after changes. The host returns 403 for calls to disabled modules except for `notifications.cancel` and `notifications.cancelAll`. When removing notification support, call `cancelAll` on the first launch after upgrading to clear pending Plasma reminders. This does not request permission. Disabling notifications alone leaves previous reminders in place until the app cancels them. Enabling a module still requires user consent where the operating system asks for it. This profile controls declarations and dispatch. The native code is still linked.
+
+Check the profile generator with `python3 standalone/tests/packaging.py`. Run `standalone/plasma run ios standalone/tests/permissions` or the Android equivalent. The fixture should show “Blocked 6 of 6” without prompting.
+
+To check cold launch and saved state, use Maestro on a dedicated simulator or emulator. Set `platform` to `ios` or `android` and `device` to its ID. This test clears the fixture’s data before starting. Run it in Bash from the repository root.
+
+```bash
+(
+  set -e
+  BLOOD_APP="$PWD/standalone/tests/permissions"
+  source standalone/identity.sh
+  standalone/plasma run "$platform" "$BLOOD_APP" "$device"
+  maestro --device "$device" test -e APP_ID="$ios_id" -e SCHEME="$scheme" "$BLOOD_APP/restore.yaml"
+)
+```
+
+Both platforms use the same ID for this fixture. The flow saves a value, stops the app and opens its URL. It checks the saved value, the URL and all six module refusals.
+
+These are development shells. See the [release checklist](../docs/PLASMA-READINESS.md). Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
 
 Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
 

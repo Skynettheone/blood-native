@@ -6,7 +6,9 @@ The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an ar
 
 ## Layout checks
 
-Each platform matched 3,492 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 36 nested trees. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
+The iOS simulator and Android emulator each matched 3,523 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 67 nested trees. These include fixed and percentage maximum widths and a minimum width larger than the parent. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
+
+A [separate regression](../standalone/layout/tests/native.c) covers conflicting bounds. In a 200-point root, a row with a minimum width of 200, a maximum of 100 and 10 points of padding on each side keeps the 200-point minimum in Plasma. Yoga 3.2.1 reports a 100-point row in this case. Both give its 50% child a width of 90. Avoid conflicting bounds when switching hosts.
 
 The Tour checks also cover the centered iOS logo overlay and the gap below the Android blood type buttons. The iOS simulator ran 20 screens. The Android emulator ran 19 and skipped the camera permission prompt. Physical camera, microphone and haptic behavior still need device testing.
 

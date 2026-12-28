@@ -69,7 +69,15 @@ def check_video():
     tap(labels()['Pause'])
     if before == after or 'Play' not in labels():
         raise RuntimeError('Expected moving video and working pause')
-    print('Passed live video playback', flush=True)
+    time.sleep(0.6)
+    paused = video_frame()
+    time.sleep(0.6)
+    if paused != video_frame():
+        raise RuntimeError('Video continued playing after Pause')
+    controls = labels()
+    if 'Play' not in controls or 'Try again' in controls:
+        raise RuntimeError('Player failed while paused')
+    print('Passed live video playback and pause', flush=True)
 
 adb('shell','am','start','-W','-S','-n',app+'/.MainActivity')
 time.sleep(3)

@@ -16,7 +16,7 @@ bin="$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)"
 export PATH="$JAVA_HOME/bin:$sdk/platform-tools:$PATH"
 lib="$out/apk/lib/arm64-v8a"
 work="$out/project"
-rm -rf "$out/apk" "$out/assets"
+rm -rf "$out/apk" "$out/assets" "$out/res" "$out/res.zip"
 mkdir -p "$lib" "$work/.blood-native" "$out/res/raw" "$out/assets"
 standalone/prepare.sh "$work"
 standalone/android/qr.sh "$out"
@@ -26,14 +26,23 @@ rm -rf "$out/classes"
 mkdir "$out/classes"
 (cd "$work" && blood build bn_host --release --emit cdylib --target android-arm64 -o "$lib/libbloodapp.so")
 "$bin/clang" --target=aarch64-linux-android28 -Ipackages/blood-native/ios -Istandalone/layout -O2 -fPIC -shared -Wl,-z,max-page-size=16384 standalone/android/bridge.c standalone/layout/adapter.c -Wl,--no-undefined -L"$lib" -lbloodapp -llayout -lm -llog -o "$lib/libbloodnative.so"
-cp examples/tour/assets/*.mp4 "$out/res/raw/"
-cp examples/tour/assets/{*.ttf,*.png,Anton-OFL.txt} "$out/assets/"
-"$tools/aapt2" compile --dir "$out/res" -o "$out/res.zip"
-sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/android:label=\"Blood Tour\"/android:label=\"${slug:-Blood Tour}\"/" standalone/android/AndroidManifest.xml > "$out/AndroidManifest.xml"
+resources=()
+manifest=standalone/android/AndroidManifest.xml
+if [ -f "$app_dir/plasma.json" ]; then
+  python3 standalone/package.py android "$app_dir" "$out"
+  mv "$out/AndroidManifest.xml" "$out/profile.xml"
+  manifest="$out/profile.xml"
+else
+  cp examples/tour/assets/*.mp4 "$out/res/raw/"
+  cp examples/tour/assets/{*.ttf,*.png,Anton-OFL.txt} "$out/assets/"
+  "$tools/aapt2" compile --dir "$out/res" -o "$out/res.zip"
+  resources=(-R "$out/res.zip")
+fi
+sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/android:label=\"Blood Tour\"/android:label=\"${slug:-Blood Tour}\"/" "$manifest" > "$out/AndroidManifest.xml"
 if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   sed -i.bak 's/<application /<application android:debuggable="true" /' "$out/AndroidManifest.xml"
 fi
-"$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" -R "$out/res.zip" --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
+"$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" ${resources[@]+"${resources[@]}"} --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
 javac --release 11 -classpath "$platform:$out/zxing.jar" -d "$out/classes" standalone/android/src/dev/bloodnative/tour/*.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "$out/zxing.jar" "$out"/classes/dev/bloodnative/tour/*.class
 (cd "$out/apk" && zip -q -r "$out/unsigned.apk" classes.dex lib)

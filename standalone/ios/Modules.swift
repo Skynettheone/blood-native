@@ -48,6 +48,8 @@ final class Modules {
     private weak var engine: Engine?
     private var beats: [Int: Timer] = [:]
     private var pending = Set<Int>()
+    private let enabled = Bundle.main.object(forInfoDictionaryKey: "PlasmaModules") as? [String]
+    private static let restricted: Set<String> = ["audio", "biometrics", "ExpoCamera", "location", "notifications", "sensors"]
     private var linkToken: Int?
     private var stateToken: Int?
     private var observers: [NSObjectProtocol] = []
@@ -105,6 +107,11 @@ final class Modules {
                 self.cancellations.removeValue(forKey: token)
                 self.engine?.reply(token, ok, status, body)
             }
+        }
+        let cancelsReminder = name == "notifications" && (method == "cancel" || method == "cancelAll")
+        if let enabled, Self.restricted.contains(name), !enabled.contains(name), !cancelsReminder {
+            finish(false, 403, "Module disabled in plasma.json")
+            return
         }
         if let handler = methods[name]?[method] {
             let cancel = handler(args, finish)
@@ -326,6 +333,7 @@ final class CameraView: UIView, AVCaptureMetadataOutputObjectsDelegate {
     private var scanning = false
     private var active = false
     private var running = false
+    private var reportedDisabled = false
 
     deinit { capture.stop() }
 
@@ -347,11 +355,21 @@ final class CameraView: UIView, AVCaptureMetadataOutputObjectsDelegate {
 
     private func refresh(_ changed: Bool = false) {
         guard active, window != nil else {
+            reportedDisabled = false
             if running { capture.stop() }
             running = false
             return
         }
         guard !running || changed else { return }
+        if let enabled = Bundle.main.object(forInfoDictionaryKey: "PlasmaModules") as? [String], !enabled.contains("ExpoCamera") {
+            guard !reportedDisabled else { return }
+            reportedDisabled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.reportedDisabled else { return }
+                self.send?("topMountError", [:])
+            }
+            return
+        }
         let preview = layer as! AVCaptureVideoPreviewLayer
         if preview.session == nil { preview.session = capture.session }
         preview.videoGravity = .resizeAspectFill

@@ -15,6 +15,18 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private Engine engine;
+    private java.util.Set<String> disabled = java.util.Collections.emptySet();
+
+    private void configureModules() {
+        try {
+            Bundle metadata = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
+            if (metadata == null || !metadata.containsKey("plasma.modules")) return;
+            disabled = new java.util.HashSet<>(java.util.Arrays.asList("audio","biometrics","ExpoCamera","location","notifications","sensors"));
+            disabled.removeAll(java.util.Arrays.asList(metadata.getString("plasma.modules","").split(",")));
+        } catch (PackageManager.NameNotFoundException error) {
+            throw new IllegalStateException(error);
+        }
+    }
     private RenderSample profile;
     private Renderer renderer;
     private Services services;
@@ -46,6 +58,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        configureModules();
         engine = new Engine(() -> handler.post(this::showFailure));
         engine.setFramesActive(false);
         root = new FrameLayout(this) {
@@ -130,6 +143,21 @@ public final class MainActivity extends Activity {
         if (isFinishing() || isDestroyed() || failure != null) return;
         audio.foreground(false);
         renderer.stopMedia();
+        if (Engine.requiresRelaunch()) {
+            failure = new AlertDialog.Builder(this)
+                .setTitle("The app stopped responding")
+                .setMessage("Force stop this app in Settings and reopen it. Unsaved changes may be lost.")
+                .setCancelable(false)
+                .setPositiveButton("Settings", (dialog, which) -> {
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    try { startActivity(intent); }
+                    catch (ActivityNotFoundException ignored) {}
+                    finishAndRemoveTask();
+                })
+                .setNegativeButton("Close", (dialog, which) -> finishAndRemoveTask())
+                .show();
+            return;
+        }
         failure = new AlertDialog.Builder(this)
             .setTitle("The app stopped responding")
             .setMessage("Restart to continue. Unsaved changes may be lost.")
@@ -164,7 +192,7 @@ public final class MainActivity extends Activity {
 
     private String linkScheme() {
         String name = getPackageName();
-        if (name.startsWith("dev.bloodnative.local.app")) return "plasmalocal" + name.substring("dev.bloodnative.local.app".length());
+        if (name.startsWith("dev.bloodnative.local.app")) return "plasmalocal-" + name.substring("dev.bloodnative.local.app".length());
         if (name.startsWith("dev.bloodnative.recorder.debug")) return "plasmarecorder" + name.substring("dev.bloodnative.recorder.debug".length());
         return name.startsWith("dev.bloodnative.plasma.") ? "plasma" + name.substring(name.lastIndexOf('.') + 1) : "bloodtour";
     }
@@ -190,6 +218,11 @@ public final class MainActivity extends Activity {
 
     private void call(int token,String name,String method,JSONArray args) {
         if (!engine.active(token)) return;
+        boolean cancelsReminder = "notifications".equals(name) && ("cancel".equals(method) || "cancelAll".equals(method));
+        if (disabled.contains(name) && !cancelsReminder) {
+            engine.reply(token,false,403,"Module disabled in plasma.json");
+            return;
+        }
         String text = args.optString(0,"");
         try {
             switch(name+"."+method) {
@@ -197,6 +230,10 @@ public final class MainActivity extends Activity {
                 case "liquid.load": engine.reply(token,true,200,"{}"); return;
                 case "intro.load":
                     String asset = "drip".equals(text) ? "drip" : "intro";
+                    if (getResources().getIdentifier(asset, "raw", getPackageName()) == 0) {
+                        engine.reply(token,false,404,"");
+                        return;
+                    }
                     engine.reply(token,true,200,"[{\"uri\":\"android.resource://"+getPackageName()+"/raw/"+asset+"\"},false]");
                     return;
                 case "linking.url":

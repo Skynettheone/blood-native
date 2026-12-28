@@ -118,6 +118,53 @@ static void percentages(void) {
     BNNodeFreeRecursive(root);
 }
 
+static void nested_percentages(void) {
+    BNNodeRef root=BNNodeNew(), panel=BNNodeNew(), child=BNNodeNew(), sibling=BNNodeNew();
+    BNNodeInsertChild(root,panel,0);
+    BNNodeInsertChild(panel,child,0);
+    BNNodeInsertChild(panel,sibling,1);
+    BNNodeStyleSetPadding(panel,BNEdgeAll,10);
+    BNNodeStyleSetHeightPercent(child,50);
+    BNNodeStyleSetHeight(sibling,50);
+    BNNodeStyleSetDisplay(sibling,BNDisplayNone);
+    assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(panel)==330 && BNNodeLayoutGetHeight(child)==155);
+    BNNodeStyleSetDisplay(sibling,BNDisplayFlex);
+    assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(panel)==380 && BNNodeLayoutGetTop(sibling)==190);
+    BNNodeStyleSetDisplay(sibling,BNDisplayNone);
+    assert(BNNodeCalculateLayout(root,360,320,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(panel)==170 && BNNodeLayoutGetHeight(child)==75);
+    BNNodeStyleSetHeight(panel,100);
+    assert(BNNodeCalculateLayout(root,360,320,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(panel)==100 && BNNodeLayoutGetHeight(child)==40);
+    BNNodeFreeRecursive(root);
+}
+
+static void capped_percentages(void) {
+    BNNodeRef root=BNNodeNew(), panel=BNNodeNew(), child=BNNodeNew();
+    BNNodeInsertChild(root,panel,0);
+    BNNodeInsertChild(panel,child,0);
+    BNNodeStyleSetAlignItems(root,BNAlignFlexStart);
+    BNNodeStyleSetFlexDirection(panel,BNFlexDirectionRow);
+    BNNodeStyleSetPadding(panel,BNEdgeAll,10);
+    BNNodeStyleSetWidthPercent(child,50);
+    BNNodeStyleSetHeight(child,20);
+    BNNodeStyleSetMaxWidth(panel,100);
+    assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(panel)==60 && BNNodeLayoutGetWidth(child)==40);
+    BNNodeStyleSetMinWidth(panel,200);
+    assert(BNNodeCalculateLayout(root,200,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(panel)==200 && BNNodeLayoutGetWidth(child)==90);
+    BNNodeStyleSetMinWidth(panel,0);
+    BNNodeStyleSetMaxWidthPercent(panel,50);
+    assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(panel)==100 && BNNodeLayoutGetWidth(child)==80);
+    assert(BNNodeCalculateLayout(root,240,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(panel)==70 && BNNodeLayoutGetWidth(child)==50);
+    BNNodeFreeRecursive(root);
+}
+
 static void stretched_ratio(void) {
     BNNodeRef stage=BNNodeNew(), video=BNNodeNew();
     BNNodeInsertChild(stage,video,0);
@@ -176,6 +223,8 @@ int main(void) {
     cross_constraints();
     auto_margin();
     percentages();
+    nested_percentages();
+    capped_percentages();
     constrained();
     wrapped();
     BNNodeRef root=BNNodeNew(), first=BNNodeNew(), second=BNNodeNew(), a=BNNodeNew(), b=BNNodeNew(), c=BNNodeNew();

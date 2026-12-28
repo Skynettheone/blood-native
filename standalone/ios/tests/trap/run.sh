@@ -11,3 +11,4 @@ xcrun --sdk iphonesimulator clang -isysroot "$sdk" -target "$target" -I"$headers
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target "$target" -I "$headers" \
     -import-objc-header "$work/Bridge.h" ../../Wire.swift main.swift "$work/stub.o" -o "$work/traps"
 xcrun simctl spawn "${1:-booted}" "$work/traps"
+xcrun simctl spawn "${1:-booted}" "$work/traps" malformed-close

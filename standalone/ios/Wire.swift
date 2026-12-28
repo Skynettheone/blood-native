@@ -35,70 +35,86 @@ private extension Array where Element == UInt32 {
     }
 }
 
+private enum WireError: Error {
+    case invalidSize, truncated, missingName, missingNode, unknownValue, unknownOperation
+}
+
 private final class Output {
+    static let maxWords = 64 * 1024 * 1024 / 4
     var buffer = [UInt32](repeating: 0, count: 32768)
     var at = 0
     var end = 0
     var names: [Int: String] = [:]
 
-    func word() -> Int {
-        precondition(at < end, "Short Blood Native operation")
+    func word() throws -> Int {
+        guard at < end else { throw WireError.truncated }
         defer { at += 1 }
         return Int(buffer[at])
     }
 
-    func number() -> CGFloat { CGFloat(Float(bitPattern: UInt32(word()))) }
+    func count() throws -> Int {
+        let count = try word()
+        guard count <= end - at else { throw WireError.truncated }
+        return count
+    }
 
-    func string() -> String {
-        let length = word()
+    func number() throws -> CGFloat { try CGFloat(Float(bitPattern: UInt32(word()))) }
+
+    func string() throws -> String {
+        let length = try word()
         let start = at * 4
         at += (length + 3) / 4
-        precondition(at <= end, "Short Blood Native string")
+        guard at <= end else { throw WireError.truncated }
         return buffer.withUnsafeBytes { String(decoding: $0[start..<(start + length)], as: UTF8.self) }
     }
 
-    func name() -> String { names[word()]! }
+    func name(_ id: Int) throws -> String {
+        guard let name = names[id] else { throw WireError.missingName }
+        return name
+    }
 
-    func json() -> Any {
-        let raw = string()
+    func name() throws -> String { try name(word()) }
+
+    func json() throws -> Any {
+        let raw = try string()
         return (try? JSONSerialization.jsonObject(with: Data(raw.utf8), options: .fragmentsAllowed)) ?? raw
     }
 
-    func value(_ kind: Int) -> Any? {
+    func value(_ kind: Int) throws -> Any? {
         switch kind {
         case 0: return nil
-        case 1: return number()
+        case 1: return try number()
         case 2: return true
         case 3: return false
-        case 4, 14, 20, 21: return string()
-        case 5, 18: return UInt32(word())
-        case 6: return json()
-        case 7: return name()
-        case 8: return "\(number())%"
+        case 4, 14, 20, 21: return try string()
+        case 5, 18: return try UInt32(word())
+        case 6: return try json()
+        case 7: return try name()
+        case 8: return "\(try number())%"
         case 9: return "auto"
         case 10:
-            let x = number(), y = number(), scale = number(), degrees = number()
+            let x = try number(), y = try number(), scale = try number(), degrees = try number()
             return CGAffineTransform(translationX: x, y: y)
                 .rotated(by: degrees * .pi / 180).scaledBy(x: scale, y: scale)
         case 11:
-            return ["offsetY": number(), "blurRadius": number(), "color": UInt32(word())] as [String: Any]
+            return try ["offsetY": number(), "blurRadius": number(), "color": UInt32(word())] as [String: Any]
         case 12:
-            return ["from": UInt32(word()), "to": UInt32(word()), "angle": number()] as [String: Any]
-        case 13: return (0..<word()).map { _ in name() }
-        case 15: return [UInt32(word())]
+            return try ["from": UInt32(word()), "to": UInt32(word()), "angle": number()] as [String: Any]
+        case 13: return try (0..<count()).map { _ in try name() }
+        case 15: return try [UInt32(word())]
         case 16: return UInt32(0)
         case 17: return "currentColor"
-        default: preconditionFailure("Unknown Blood Native value \(kind)")
+        default: throw WireError.unknownValue
         }
     }
 
-    @discardableResult func props(_ node: Node) -> Bool {
+    @discardableResult func props(_ node: Node) throws -> Bool {
         var paintOnly = true
-        for _ in 0..<word() {
-            let head = word()
+        for _ in 0..<(try count()) {
+            let head = try word()
             let id = head & 65535
-            let key = names[id]!
-            let item = value(head >> 16)
+            let key = try name(id)
+            let item = try value(head >> 16)
             if key != "backgroundColor" && key != "opacity" && key != "transform" { paintOnly = false }
             node.props[key] = item
             if node.foreign && key.hasPrefix("on") {
@@ -131,6 +147,7 @@ final class Engine {
     private var queue: [UInt32] = []
     private let out = Output()
     private var running = false
+    private(set) static var requiresRelaunch = false
     private var opened = false
     private var stopped = false
     var onStop: (() -> Void)? {
@@ -138,6 +155,10 @@ final class Engine {
     }
 
     init() {
+        guard !Self.requiresRelaunch else {
+            stopped = true
+            return
+        }
         let result = handle.withUnsafeMutableBytes { bn_open($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }
         opened = check(result)
     }
@@ -152,7 +173,19 @@ final class Engine {
         guard result == 0 else { return true }
         let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
         Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
+        stop()
+        return false
+    }
+
+    private func stop() {
         stopped = true
+        if opened {
+            opened = false
+            if bn_close(handle[0], handle[1]) == 0 {
+                Self.requiresRelaunch = true
+                Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
+            }
+        }
         queue.removeAll()
         frameRequested = false
         frame?.invalidate()
@@ -163,7 +196,6 @@ final class Engine {
         calls.removeAll()
         for token in active { onCancel(token) }
         onStop?()
-        return false
     }
 
     func start(_ view: UIView) {
@@ -253,23 +285,32 @@ final class Engine {
             let input = [UInt32(truncatingIfNeeded: time), UInt32(time >> 32), UInt32(truncatingIfNeeded: offset)] + queue
             queue.removeAll(keepingCapacity: true)
             let lo = handle[0], hi = handle[1]
-            var result = input.withUnsafeBytes { source in
+            let result = input.withUnsafeBytes { source in
                 out.buffer.withUnsafeMutableBytes { dest in
                     bn_step(lo, hi, source.baseAddress!.assumingMemoryBound(to: UInt8.self), source.count,
                             dest.baseAddress!.assumingMemoryBound(to: UInt8.self), dest.count)
                 }
             }
             guard check(result) else { return }
-            if result / 4 > out.buffer.count {
-                out.buffer = [UInt32](repeating: 0, count: Int(result) / 2)
-                result = out.buffer.withUnsafeMutableBytes {
-                    bn_rest(lo, hi, $0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count)
+            do {
+                let words = Int(result / 4)
+                guard result & 3 == 1, words <= Output.maxWords else { throw WireError.invalidSize }
+                if words > out.buffer.count {
+                    out.buffer = [UInt32](repeating: 0, count: min(words * 2, Output.maxWords))
+                    let retry = out.buffer.withUnsafeMutableBytes {
+                        bn_rest(lo, hi, $0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count)
+                    }
+                    guard check(retry) else { return }
+                    guard retry == result else { throw WireError.invalidSize }
                 }
-                guard check(result) else { return }
+                out.at = 0
+                out.end = words
+                try run()
+            } catch {
+                Logger().error("Plasma stopped after invalid Blood output: \(String(describing: error), privacy: .public)")
+                stop()
+                return
             }
-            out.at = 0
-            out.end = Int(result / 4)
-            run()
         }
     }
 
@@ -321,43 +362,48 @@ final class Engine {
         frame?.isPaused = false
     }
 
-    private func children() -> [Node] {
-        (0..<out.word()).map { _ in nodes[out.word()]! }
+    private func node() throws -> Node {
+        guard let node = nodes[try out.word()] else { throw WireError.missingNode }
+        return node
     }
 
-    private func run() {
+    private func children() throws -> [Node] {
+        try (0..<out.count()).map { _ in try node() }
+    }
+
+    private func run() throws {
         var paint: [Node]? = []
         var animation: (Double, Int)?
         while out.at < out.end {
-            let op = out.word() & 255
+            let op = try out.word() & 255
             switch op {
             case 1:
-                let base = out.word()
-                for (index, name) in out.string().components(separatedBy: "\n").enumerated() {
+                let base = try out.word()
+                for (index, name) in try out.string().components(separatedBy: "\n").enumerated() {
                     out.names[base + index] = name
                 }
             case 2, 19:
                 paint = nil
-                let node = Node(id: out.word(), kind: out.name(), foreign: op == 19)
-                out.props(node)
-                node.children = children()
+                let node = try Node(id: out.word(), kind: out.name(), foreign: op == 19)
+                try out.props(node)
+                node.children = try children()
                 nodes[node.id] = node
             case 3, 4, 5:
-                let node = nodes[out.word()]!
+                let node = try node()
                 if op != 4 {
-                    if out.props(node) { paint?.append(node) }
+                    if try out.props(node) { paint?.append(node) }
                     else { paint = nil }
                 }
                 if op != 3 {
                     if node.kind == "Paragraph" { node.needsUpdate = true }
-                    let next = children()
+                    let next = try children()
                     if !node.children.elementsEqual(next, by: { $0 === $1 }) {
                         paint = nil
                         node.children = next
                     }
                 }
             case 6:
-                let root = nodes[out.word()]!
+                let root = try node()
                 paintChanges = roots.first === root ? paint : nil
                 roots = [root]
                 if let (duration, flags) = animation, !UIAccessibility.isReduceMotionEnabled {
@@ -367,34 +413,35 @@ final class Engine {
                 } else { onChange() }
                 paintChanges = nil
                 paint = []
-            case 7: nodes[out.word()] = nil
+            case 7: nodes[try out.word()] = nil
             case 8:
-                let name = out.word()
-                let paths = out.string().split(separator: " ").map { $0.components(separatedBy: ".") }
-                listeners[out.names[name]!] = (name, paths)
+                let name = try out.word()
+                let paths = try out.string().split(separator: " ").map { $0.components(separatedBy: ".") }
+                listeners[try out.name(name)] = (name, paths)
             case 9, 20:
-                let id = out.word()
-                let name = op == 9 ? out.name() : out.string()
-                onCommand(id, name, out.json() as? [Any] ?? [])
-            case 10: schedule(out.word(), out.number())
-            case 11: timers.removeValue(forKey: out.word())?.cancel()
+                let id = try out.word()
+                let name = try op == 9 ? out.name() : out.string()
+                try onCommand(id, name, out.json() as? [Any] ?? [])
+            case 10: try schedule(out.word(), out.number())
+            case 11: timers.removeValue(forKey: try out.word())?.cancel()
             case 12: requestFrame()
-            case 13: animation = (Double(out.number()) / 1000, out.word())
+            case 13: animation = try (Double(out.number()) / 1000, out.word())
             case 14, 23:
-                let token = out.word()
+                let token = try out.word()
+                let name = try out.string(), method = try out.string(), args = try out.json()
                 if token != 0 { calls.insert(token) }
-                onCall(token, out.string(), out.string(), out.json())
+                onCall(token, name, method, args)
             case 15:
-                let token = out.word()
+                let token = try out.word()
                 calls.remove(token)
                 onCancel(token)
             case 16:
-                let id = out.word()
+                let id = try out.word()
                 if let rect = onMeasure(id) {
                     send([6, UInt32(id)] + [rect.minX, rect.minY, rect.width, rect.height].map { Float($0).bitPattern })
                 }
-            case 17: _ = out.word()
-            default: preconditionFailure("Unknown Blood Native operation \(op)")
+            case 17: _ = try out.word()
+            default: throw WireError.unknownOperation
             }
         }
     }

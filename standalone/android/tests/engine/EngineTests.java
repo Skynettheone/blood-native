@@ -9,15 +9,33 @@ public final class EngineTests extends Instrumentation {
     static { System.loadLibrary("bloodnative"); }
     private static native void reset(int failure);
     private static native int stepCount();
+    private static native int restCount();
     private static native int closeCount();
 
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private boolean malformedClose;
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        malformedClose = "malformed".equals(args.getString("closeFailure"));
+        start();
+    }
 
     @Override public void onStart() {
         Bundle result = new Bundle();
         runOnMainSync(() -> {
             try {
-                for (int failure : new int[]{2, 3, 1, 4}) check(failure);
+                for (int failure = 1; failure <= 22; failure++) {
+                    int scenario = failure == 22 && malformedClose ? 23 : failure;
+                    result.putInt("case", scenario);
+                    check(scenario);
+                }
+                for (int attempt = 0; attempt < 30; attempt++) {
+                    int[] refused = {0};
+                    Engine next = new Engine(() -> refused[0]++);
+                    next.close();
+                    require(refused[0] == 1 && stepCount() == 2 && closeCount() == 1,
+                            "Reopened after a trap with failed cleanup");
+                }
             } catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
         });
         finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
@@ -30,7 +48,11 @@ public final class EngineTests extends Instrumentation {
     private void check(int failure) {
         reset(failure);
         int[] failures = {0};
-        Engine engine = new Engine(() -> failures[0]++);
+        Engine engine = new Engine(() -> {
+            require(closeCount() == (failure == 1 ? 0 : 1), "Not closed before callback");
+            require(Engine.requiresRelaunch() == (failure == 22 || failure == 23), "Wrong restart policy");
+            failures[0]++;
+        });
         int[] commits = {0}, cancellations = {0};
         engine.onCall = (token, module, method, args) -> {};
         engine.onCancel = token -> {
@@ -49,7 +71,9 @@ public final class EngineTests extends Instrumentation {
             return;
         }
         require(engine.active(7) && commits[0] == 1, "Expected live engine");
-        if (failure == 4) engine.close();
+        if (failure == 15) {
+            require(engine.back() && !engine.back() && engine.active(7), "Failed to read resized output");
+        } else if (failure == 4) engine.close();
         else {
             Engine.Node before = engine.roots.get(0);
             engine.back();
@@ -62,7 +86,8 @@ public final class EngineTests extends Instrumentation {
         }
         engine.close();
         engine.close();
-        require(failures[0] == (failure == 4 ? 0 : 1), "Unexpected failure callbacks");
+        require(failures[0] == (failure == 4 || failure == 15 ? 0 : 1), "Unexpected failure callbacks");
+        require(restCount() == (failure == 3 || failure == 14 || failure == 15 ? 1 : 0), "Unexpected output retry");
         require(closeCount() == 1 && cancellations[0] == 1, "Expected single teardown");
     }
 }

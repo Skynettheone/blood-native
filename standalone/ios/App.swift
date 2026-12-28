@@ -105,6 +105,26 @@ final class TourController: UIViewController {
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.backgroundColor = UIColor.black.withAlphaComponent(0.6)
         overlay.accessibilityViewIsModal = true
+        if Engine.requiresRelaunch {
+            let notice = UILabel()
+            notice.font = .preferredFont(forTextStyle: .headline)
+            notice.adjustsFontForContentSizeCategory = true
+            notice.numberOfLines = 0
+            notice.textColor = .white
+            notice.textAlignment = .center
+            notice.text = "The app stopped. Swipe it away in the app switcher and open it again. Unsaved changes may be lost."
+            notice.translatesAutoresizingMaskIntoConstraints = false
+            overlay.backgroundColor = .black
+            overlay.addSubview(notice)
+            view.addSubview(overlay)
+            NSLayoutConstraint.activate([
+                notice.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+                notice.leadingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.leadingAnchor, constant: 24),
+                notice.trailingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.trailingAnchor, constant: -24)
+            ])
+            UIAccessibility.post(notification: .screenChanged, argument: notice)
+            return
+        }
         let restart = UIButton(configuration: .filled(), primaryAction: UIAction(title: "Restart app") { [weak self] _ in
             guard let self, let window = self.view.window, window.rootViewController === self else { return }
             window.rootViewController = TourController()

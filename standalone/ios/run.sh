@@ -30,8 +30,12 @@ standalone/prepare.sh "$work"
 (cd "$out/layout" && blood build layout --release --rt-prefix bnl --emit staticlib --target "$blood_target" -o "$out/liblayout.a")
 xcrun --sdk "$platform" clang -target "$target" -isysroot "$sdk" -O2 -c standalone/layout/adapter.c -o "$out/adapter.o"
 (cd "$work" && blood build bn_host --release --emit staticlib --target "$blood_target" -o "$out/libbloodapp.a")
-cp examples/tour/assets/{*.ttf,*.mp4,*.png,Anton-OFL.txt} "$app/"
-cp standalone/ios/Info.plist "$app/"
+if [ -f "$app_dir/plasma.json" ]; then
+  python3 standalone/package.py ios "$app_dir" "$app"
+else
+  cp examples/tour/assets/{*.ttf,*.mp4,*.png,Anton-OFL.txt} "$app/"
+  cp standalone/ios/Info.plist "$app/"
+fi
 cp standalone/ios/identifier.plist "$out/identifier.plist"
 plutil -replace application-identifier -string "$ios_id" "$out/identifier.plist"
 if [ -n "$slug" ]; then
