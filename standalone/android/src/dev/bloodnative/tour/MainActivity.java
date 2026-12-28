@@ -39,8 +39,6 @@ public final class MainActivity extends Activity {
     private Biometrics biometrics;
     private FrameLayout root;
     private int state, links, heart;
-    // Keep the launch intent intact. Bound the backlog when an app never listens.
-    private final java.util.ArrayDeque<Uri> pendingLinks = new java.util.ArrayDeque<>();
     private final CameraView.Permission camera = new CameraView.Permission();
     private boolean stopped;
     private AlertDialog failure;
@@ -90,7 +88,11 @@ public final class MainActivity extends Activity {
             if (profile != null && root.hasWindowFocus()) profile.measure(render);
             else render.run();
         };
-        engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
+        engine.onCall = (token,name,method,args) -> {
+            // Register immediately. Queue all deliveries in order behind the launch URL.
+            if ("linking".equals(name) && "url".equals(method)) links = token;
+            handler.post(() -> call(token,name,method,args));
+        };
         engine.onCancel = token -> {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
@@ -191,12 +193,10 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         Uri url = intent.getData();
         if (url == null || !linkScheme().equals(url.getScheme())) return;
-        if (links != 0) {
-            engine.reply(links, true, 200, url.toString(), true);
-        } else {
-            if (pendingLinks.size() == 16) pendingLinks.removeFirst();
-            pendingLinks.addLast(url);
-        }
+        int token = links;
+        if (token != 0) handler.post(() -> {
+            if (links == token) engine.reply(token, true, 200, url.toString(), true);
+        });
     }
 
     protected void onActivityResult(int request,int result,Intent data) {
@@ -251,14 +251,11 @@ public final class MainActivity extends Activity {
                     engine.reply(token,true,200,"[{\"uri\":\"android.resource://"+getPackageName()+"/raw/"+asset+"\"},false]");
                     return;
                 case "linking.url":
-                    links = token;
+                    if (links != token) return;
                     Uri url = getIntent().getData();
                     getIntent().setData(null);
                     if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
-                    while (!pendingLinks.isEmpty() && links == token)
-                        engine.reply(token,true,200,pendingLinks.removeFirst().toString(),true);
-                    pendingLinks.clear();
                     return;
                 case "app.state": state = token; return;
                 case "heart.beat":

@@ -11,7 +11,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: scene)
         let controller = TourController()
         window.rootViewController = controller
-        for context in options.urlContexts { controller.open(context.url) }
+        for context in options.urlContexts { controller.open(context.url, launch: true) }
         self.window = window
         window.makeKeyAndVisible()
         if let name = ProcessInfo.processInfo.environment["TOUR_PAGE"] {
@@ -46,9 +46,9 @@ final class TourController: UIViewController {
     private let profile = ProcessInfo.processInfo.environment["PLASMA_PROFILE"] == "1" ? RenderSample() : nil
     private var visible = false
 
-    func open(_ url: URL) {
+    func open(_ url: URL, launch: Bool = false) {
         loadViewIfNeeded()
-        modules.open(url)
+        modules.open(url, launch: launch)
     }
 
     func setSceneActive(_ active: Bool) {
