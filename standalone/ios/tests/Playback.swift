@@ -8,11 +8,10 @@ final class Playback: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: scene as! UIWindowScene)
         let controller = TourController()
         window.rootViewController = controller
+        controller.open(URL(string: "bloodtour://video")!)
         self.window = window
         window.makeKeyAndVisible()
         Task { @MainActor in
-            try! await Task.sleep(for: .milliseconds(500))
-            controller.modules.open(URL(string: "bloodtour://video")!)
             for _ in 0..<150 {
                 try! await Task.sleep(for: .milliseconds(200))
                 if controller.renderer.tap("Play") { break }
