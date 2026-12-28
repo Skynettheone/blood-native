@@ -35,7 +35,7 @@ done
 echo "Passed creation, validation, app identity and Tour defaults"
 mkdir -p "$tmp/standalone/android"
 cp "$root/standalone/"{plasma,identity.sh,record,prepare.sh} "$tmp/standalone/"
-mkdir -p "$tmp/blood" "$tmp/examples"
+mkdir -p "$tmp/blood" "$tmp/examples/tour"
 cp -R "$root/standalone/"{recording,layout,host} "$tmp/standalone/"
 cp -R "$root/blood/native" "$tmp/blood/"
 mkdir -p "$tmp/examples/counter"
@@ -44,6 +44,24 @@ cd "$tmp"
 if standalone/plasma record android examples/counter screen/count physical-device 2>/dev/null; then exit 1; fi
 if standalone/plasma record ios examples/counter 'bad"path' booted 2>/dev/null; then exit 1; fi
 export BLOOD_APP="$PWD/examples/counter"
+source standalone/identity.sh
+test "$ios_id" = "$android_id"
+test "$ios_id" != dev.bloodnative.tour
+test "$scheme" != bloodtour
+first="$ios_id"
+first_scheme="$scheme"
+mkdir -p "$tmp/another/counter"
+ln -s "$BLOOD_APP" "$tmp/alias"
+(
+  BLOOD_APP="$tmp/alias"
+  source standalone/identity.sh
+  test "$ios_id" = "$first"
+  test "$scheme" = "$first_scheme"
+  BLOOD_APP="$tmp/another/counter"
+  source standalone/identity.sh
+  test "$ios_id" != "$first"
+  test "$scheme" != "$first_scheme"
+)
 export PLASMA_TRACE_PATH=screen/count
 source standalone/identity.sh
 counter="$ios_id"

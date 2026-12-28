@@ -1,5 +1,6 @@
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -42,6 +43,34 @@ def tap(point):
     adb('shell','input','tap',*point)
     time.sleep(0.55)
 
+def video_frame():
+    data = adb('exec-out', 'screencap')
+    width, height, fmt = struct.unpack_from('<III', data)
+    if fmt not in (1, 2) or len(data) < width * height * 4 + 12:
+        raise RuntimeError('Expected a 32-bit Android screenshot')
+    pixels = data[-width * height * 4:]
+    return pixels[height * 2 * width:height * 5 // 8 * width * 4]
+
+def check_video():
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        buttons = labels()
+        if 'Play' in buttons:
+            break
+        if 'Try again' in buttons:
+            raise RuntimeError('Video failed to load')
+    else:
+        raise RuntimeError('Timed out loading the video')
+    tap(buttons['Play'])
+    before = video_frame()
+    time.sleep(0.6)
+    after = video_frame()
+    snapshot('video-playing')
+    tap(labels()['Pause'])
+    if before == after or 'Play' not in labels():
+        raise RuntimeError('Expected moving video and working pause')
+    print('Passed live video playback', flush=True)
+
 adb('shell','am','start','-W','-S','-n',app+'/.MainActivity')
 time.sleep(3)
 snapshot('cover')
@@ -52,6 +81,8 @@ snapshot('menu')
 for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LISTS FEED STYLE EVENTS VIDEO PLACES'.split():
     tap(menu[page])
     snapshot(page.lower())
+    if page == 'VIDEO' and os.getenv('PLASMA_TEST_VIDEO') == '1':
+        check_video()
     if page == 'CONTROLS':
         controls = labels(check_controls=True)
         tap(controls['A+'])

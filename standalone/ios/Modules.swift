@@ -80,10 +80,20 @@ final class Modules {
         }
     }
 
-    deinit {
+    deinit { shutdown() }
+
+    func shutdown() {
+        engine?.onCall = { _, _, _, _ in }
+        engine?.onCancel = { _ in }
+        engine = nil
+        pending.removeAll()
         beats.values.forEach { $0.invalidate() }
         cancellations.values.forEach { $0() }
         observers.forEach { NotificationCenter.default.removeObserver($0) }
+        beats.removeAll()
+        cancellations.removeAll()
+        observers.removeAll()
+        methods.removeAll()
     }
 
     private func call(_ token: Int, _ name: String, _ method: String, _ args: [Any]) {
@@ -199,7 +209,7 @@ final class FilmView: UIView {
         if let ended { NotificationCenter.default.removeObserver(ended) }
     }
 
-    private func clearPlayer() {
+    func clearPlayer() {
         source = nil
         ready = nil
         failure = nil
@@ -222,7 +232,7 @@ final class FilmView: UIView {
               let url = URL(string: uri), url.scheme != nil else {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.source == nil else { return }
-                self.send?("topMissing", [:])
+                self.send?("topMissing", ["retry": true])
             }
             return
         }
@@ -242,7 +252,7 @@ final class FilmView: UIView {
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
                 guard let self, self.surface.player === player else { return }
-                self.send?("topMissing", [:])
+                self.send?("topMissing", ["retry": true])
             }
         }
         ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in

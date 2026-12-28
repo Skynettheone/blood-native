@@ -52,6 +52,8 @@ final class BloodLayout {
 final class CameraView extends View {
     Runnable failure;
     Consumer<String> onCode;
+    boolean closed;
+    void close() { closed = true; }
     void configure(String facing,boolean enabled) {}
     CameraView(Context context) { super(context); }
 }
@@ -218,6 +220,33 @@ public final class RenderTests extends Instrumentation {
         film.getClass().getDeclaredField("prepared").setBoolean(film,true);
         engine.onCommand.command(10,"player.play",new JSONArray());
         require(player.operations==1,"player prepared");
+        renderer.stopMedia();
+        renderer.stopMedia();
+        require(film.getClass().getDeclaredField("player").get(film) == null, "video survived engine failure");
+        require(((TextureView) film).getSurfaceTextureListener() == null, "video restart after failure");
+        engine.roots.clear();
+        engine.roots.add(new Node(11,"ExpoCamera"));
+        renderer.render();
+        CameraView camera = (CameraView)root.getChildAt(0);
+        renderer.stopMedia();
+        renderer.stopMedia();
+        require(camera.closed, "camera survived engine failure");
+        engine.roots.clear();
+        Node stack = new Node(12,"RNSScreenStack");
+        stack.children.add(new Node(13,"RNSScreen"));
+        stack.children.add(new Node(14,"RNSScreen"));
+        engine.roots.add(stack);
+        renderer.render();
+        ViewGroup screens = (ViewGroup)root.getChildAt(0);
+        View menu = screens.getChildAt(0);
+        require(menu.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,"covered menu still accessible");
+        require(screens.getChildAt(1).getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,"top screen hidden");
+        stack.children.get(1).props.put("sheetLargestUndimmedDetent",0f);
+        renderer.render();
+        require(menu.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,"nonmodal sheet hid menu");
+        stack.children.remove(1);
+        renderer.render();
+        require(menu.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,"menu inaccessible after back");
         engine.roots.clear();
         renderer.render();
     }

@@ -477,3 +477,13 @@ func checkCrypto() {
     print("Passed UUID v4 and UTF-8 digest checks")
 }
 checkCrypto()
+
+let interrupted = TestClipDevice()
+interrupted.permission = .granted
+modules.installAudio(interrupted)
+_ = request(9950, "audio", "record")
+precondition(interrupted.completed != nil)
+modules.shutdown()
+modules.shutdown()
+precondition(interrupted.completed == nil && !FileManager.default.fileExists(atPath: interrupted.path!.path))
+print("Passed interrupted recording cleanup")

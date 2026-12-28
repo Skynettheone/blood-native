@@ -87,19 +87,32 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private ByteBuffer input = buffer(4096);
     private ByteBuffer output = buffer(131072);
     private final long lo, hi;
+    private final Runnable onTrap;
     private boolean closed, running, scheduled, canGoBack;
     private boolean framesActive = true;
     private int[] environment;
     private long lastFrame;
 
-    Engine() {
-        check(open(output));
+    Engine(Runnable onTrap) {
+        this.onTrap = onTrap;
+        if (open(output) == 0) {
+            lo = hi = 0;
+            closed = true;
+            reportTrap("open");
+            onTrap.run();
+            return;
+        }
         lo = output.getInt() & 0xffffffffL;
         hi = output.getInt() & 0xffffffffL;
         input.position(HEADER);
     }
 
     @Override public void close() {
+        halt();
+        roots = Collections.emptyList();
+    }
+
+    private void halt() {
         if (closed) return;
         closed = true;
         clock.removeFrameCallback(this);
@@ -108,12 +121,17 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         for (int token : calls) onCancel.cancel(token);
         calls.clear();
         nodes.clear();
-        roots = Collections.emptyList();
-        check(close(lo, hi));
+        if (close(lo, hi) == 0) reportTrap("close");
     }
 
-    private void check(long result) {
-        if (result == 0) throw new IllegalStateException("Blood trapped: " + trap());
+    private void reportTrap(String operation) {
+        android.util.Log.e("Plasma", "Blood trapped during " + operation + ": " + trap());
+    }
+
+    private void fail(String operation) {
+        reportTrap(operation);
+        halt();
+        onTrap.run();
     }
 
     private static ByteBuffer buffer(int bytes) {
@@ -258,11 +276,17 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                 output.clear();
                 long result = step(lo, hi, input, input.position(), output);
                 input.position(HEADER);
-                check(result);
+                if (result == 0) {
+                    fail("step");
+                    return;
+                }
                 int size = Math.toIntExact(result & ~3L);
                 if (size > output.capacity()) {
                     output = buffer(size);
-                    check(rest(lo, hi, output));
+                    if (rest(lo, hi, output) == 0) {
+                        fail("rest");
+                        return;
+                    }
                 }
                 output.limit(size);
                 run();

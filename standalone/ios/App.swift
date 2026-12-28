@@ -83,7 +83,39 @@ final class TourController: UIViewController {
                 profile.measure { self.renderer.render() }
             } else { self.renderer.render() }
         }
+        engine.onStop = { [weak self] in
+            DispatchQueue.main.async { self?.showRecovery() }
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(resize), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    }
+
+    private func showRecovery() {
+        profile?.stop()
+        modules.shutdown()
+        renderer.stopMedia()
+        UIApplication.shared.isIdleTimerDisabled = false
+        presentedViewController?.dismiss(animated: false)
+        view.endEditing(true)
+        let overlay = UIView(frame: view.bounds)
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        overlay.accessibilityViewIsModal = true
+        let restart = UIButton(configuration: .filled(), primaryAction: UIAction(title: "Restart app") { [weak self] _ in
+            guard let self, let window = self.view.window, window.rootViewController === self else { return }
+            window.rootViewController = TourController()
+        })
+        restart.configuration?.subtitle = "The app stopped. Unsaved changes may be lost."
+        restart.configuration?.titleAlignment = .center
+        restart.configuration?.subtitleLineBreakMode = .byWordWrapping
+        restart.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(restart)
+        view.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            restart.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            restart.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+            restart.widthAnchor.constraint(lessThanOrEqualTo: overlay.safeAreaLayoutGuide.widthAnchor, constant: -32)
+        ])
+        UIAccessibility.post(notification: .screenChanged, argument: restart)
     }
 
     @objc private func resize(_ note: Notification) {

@@ -45,7 +45,9 @@ plasma run android examples/tour emulator-5580
 
 If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID"`. To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
 
-These are development shells. Apps without a plasma.name file share Tour's identifiers and storage. All builds still include Tour's resources and native module declarations. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
+Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Data from the old shared Tour container stays there and is not migrated.
+
+These are development shells. See the [release checklist](../docs/PLASMA-READINESS.md). All builds still include Tour's resources and native module declarations. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
 
 Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
 

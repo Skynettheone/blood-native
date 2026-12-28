@@ -64,6 +64,18 @@ fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
         w[a+k] = larger(inset(f,node,k),bound(s,p,k,n,w[a+2+k]))
     }
     if s[p+12] > 0.0 {
+        if node != 0 && !known(s[p+2]) && !known(s[p+3]) && s[p+18] != 1.0 {
+            let parent = w[a+15].to_u64()*64
+            let align = if s[p+16] > 0.0 { s[p+16] } else { s[parent+15] }
+            let cross = if s[parent+13] >= 2.0 { 1u64 } else { 0u64 }
+            if align == 4.0 && s[p+51+cross] != 2.0 && s[p+53+cross] != 2.0 {
+                let limit = w[a+2+cross]
+                let available = limit-w[a+4+cross]-w[a+6+cross]
+                let size = larger(inset(f,node,cross),bound(s,p,cross,available,limit))
+                w[a+cross] = size
+                w[a+1-cross] = if cross == 0 { size/s[p+12] } else { size*s[p+12] }
+            }
+        }
         if known(s[p+2]) && !known(s[p+3]) { w[a+1] = w[a] / s[p+12] }
         if known(s[p+3]) && !known(s[p+2]) { w[a] = w[a+1] * s[p+12] }
     }
@@ -318,8 +330,10 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
         let p = node*64
         if node >= next || !index(s[p],count.to_f32()) || !index(s[p+1],count.to_f32()) { return 0 }
         if s[p+1] > 0.0 && s[p].to_u64() != next { return 0 }
+        let first = next
         next += s[p+1].to_u64()
         if next > count { return 0 }
+        for child in first..next { w[child*16+15] = node.to_f32() }
         w[node*16+2] = width
         w[node*16+3] = height
         w[node*16+10] = 0.0

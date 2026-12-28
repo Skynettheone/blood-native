@@ -42,6 +42,7 @@ pub struct State {
     playing: bool = false
     video_ready: bool = false
     video_missing: bool = false
+    video_retry: bool = false
     tab: u64 = 0
     count: u64 = 0
     stay: bool = false
@@ -100,7 +101,8 @@ pub enum Msg {
     Return
     Play
     VideoReady
-    VideoMissing
+    VideoMissing(bool)
+    RetryVideo
     Tab(u64)
     Count
     Stay(bool)
@@ -203,6 +205,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.depth = 1
             s.playing = false
             s.video_ready = false
+            s.video_missing = false
             s.tab = 0
             s.map = Map {}
         }
@@ -270,7 +273,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             cmds.view_call(VIDEO, "player.loop", "[true]")
             if s.playing { cmds.view_call(VIDEO, "player.play", "[]") }
         }
-        .VideoMissing => { s.video_missing = true }
+        .VideoMissing(retry) => {
+            s.video_retry = retry
+            s.video_missing = true
+            s.video_ready = false
+            s.playing = false
+        }
+        .RetryVideo => { s.video_missing = false }
         .Tab(i) => { if i == s.tab { s.depth = 1 } else if s.stay { cmds.haptic(.Error) } else { s.tab = i } }
         .Count => { s.count = (s.count + 1) % 10 }
         .Stay(on) => { s.stay = on }

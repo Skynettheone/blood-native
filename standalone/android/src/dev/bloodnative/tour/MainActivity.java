@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private int state, links, heart;
     private final CameraView.Permission camera = new CameraView.Permission();
     private boolean stopped;
+    private AlertDialog failure;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable beat = new Runnable() {
         int count;
@@ -42,7 +43,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        engine = new Engine();
+        engine = new Engine(() -> handler.post(this::showFailure));
         engine.setFramesActive(false);
         root = new FrameLayout(this) {
             @Override public void onVisibilityAggregated(boolean visible) {
@@ -120,7 +121,21 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
 
+    private void showFailure() {
+        if (isFinishing() || isDestroyed() || failure != null) return;
+        audio.foreground(false);
+        renderer.stopMedia();
+        failure = new AlertDialog.Builder(this)
+            .setTitle("The app stopped responding")
+            .setMessage("Restart to continue. Unsaved changes may be lost.")
+            .setCancelable(false)
+            .setPositiveButton("Restart", (dialog, which) -> recreate())
+            .setNegativeButton("Close", (dialog, which) -> finish())
+            .show();
+    }
+
     protected void onDestroy() {
+        if (failure != null) failure.dismiss();
         if (profile != null) profile.stop();
         handler.removeCallbacksAndMessages(null);
         services.close();
@@ -141,6 +156,8 @@ public final class MainActivity extends Activity {
 
     private String linkScheme() {
         String name = getPackageName();
+        if (name.startsWith("dev.bloodnative.local.app")) return "plasmalocal" + name.substring("dev.bloodnative.local.app".length());
+        if (name.startsWith("dev.bloodnative.recorder.debug")) return "plasmarecorder" + name.substring("dev.bloodnative.recorder.debug".length());
         return name.startsWith("dev.bloodnative.plasma.") ? "plasma" + name.substring(name.lastIndexOf('.') + 1) : "bloodtour";
     }
 
