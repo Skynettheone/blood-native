@@ -10,7 +10,7 @@ pub struct Jump {
     on: bool = false
     starts: bool = false
     waits: bool = false
-    issued_bar: f32 = 0.0
+    bar_offset: f32 = 0.0
     room: f32 = 0.0
     far: bool = false
     row: u64 = 0
@@ -82,6 +82,10 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
         return
     }
     let jump = r.view.scrolls[i].jump
+    let target = if goal.returns { r.returning(i, goal) } else { jump.to }
+    let landing = r.landing(goal.id, target)
+    let bar = if goal.returns || r.view.scrolls[i].head != UNSET { 0.0 } else { target - landing }
+    r.view.scrolls[i].jump.bar_offset = bar
     let measures = asked && r.view.scrolls[i].row == 0.0 && r.rounds < ROUNDS
     if measures || jump.waits {
         if measures {
@@ -95,18 +99,15 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
     }
     r.rounds = 0
     let from = if jump.far { r.landing(goal.id, jump.from) } else { jump.from }
-    let to = r.resting(i, if goal.returns { r.returning(i, goal) } else { jump.to })
+    let to = r.resting(i, landing)
     let late = r.env.platform is .Android && r.view.scrolls[i].slipped()
     if animated && (jump.far || late) { r.command(goal.id, C_SCROLL_TO, "[$x,$from,false]") }
     r.command(goal.id, C_SCROLL_TO, "[$x,$to,$animated]")
-    let bar = if goal.returns || r.view.scrolls[i].head != UNSET { 0.0 } else { jump.to - to }
-    r.view.scrolls[i].jump.issued_bar = bar
     r.view.scrolls[i].jump.on = jump.rest != r.view.scrolls[i].y
     r.view.scrolls[i].jump.rest = std.f32.min(to, jump.rest)
 }
 
-priv fn Runtime.resting<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, i: u64, y: f32) -> f32 {
-    let to = r.landing(r.view.scrolls[i].id, y)
+priv fn Runtime.resting<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, i: u64, to: f32) -> f32 {
     let end = r.view.scrolls[i].whole - r.view.scrolls[i].height + r.view.scrolls[i].foot
     if !r.view.scrolls[i].page || to <= end { return to }
     std.f32.max(end, r.landing(r.view.scrolls[i].id, 0.0))

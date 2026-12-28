@@ -370,3 +370,16 @@ test "returning to the first row preserves the expanded bar after it collapsed" 
     next.settle()
     assert sent_to(next, path) == "[0.0,-116.0,false]"
 }
+
+test "a reload before the feed measures its rows accounts for the bar" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.app.dispatch(.FarBelow, on_spot)
+    t.step(Wire {})
+    assert !t.app.pending.is_empty()
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,249884.0,false]"
+}
