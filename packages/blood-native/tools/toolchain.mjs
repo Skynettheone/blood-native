@@ -20,6 +20,21 @@ export function onPath(name) {
   return onPathAll(name)[0] ?? null
 }
 
+const managers = [
+  ['apt-get', 'sudo apt-get install'],
+  ['dnf', 'sudo dnf install'],
+  ['pacman', 'sudo pacman -S'],
+  ['zypper', 'sudo zypper install'],
+  ['apk', 'sudo apk add'],
+]
+
+export function installCommand(mac, linux) {
+  if (process.platform === 'darwin') return `brew install ${mac}`
+  if (process.platform !== 'linux') return null
+  const manager = managers.find(([name]) => onPath(name))
+  return manager ? `${manager[1]} ${linux}` : null
+}
+
 export function findBlood() {
   const homes = ['.blood/bin/blood', '.local/bin/blood'].map((path) => program(join(homedir(), path)))
   const candidates = [process.env.BLOOD, onPath('blood'), ...homes]
@@ -104,9 +119,9 @@ export function findWasmTools() {
   for (const [clang, linker] of pairs) {
     if (clang && linker && existsSync(clang) && existsSync(linker) && targetsWasm(clang)) return { clang, linker }
   }
-  throw new Error(
-    'No clang that can write WebAssembly was found. Install one with `brew install llvm lld`, or install the Android NDK from Android Studio.',
-  )
+  const command = installCommand('llvm lld', 'clang lld')
+  const how = command ? `Install one with \`${command}\`, or install` : 'Install'
+  throw new Error(`No clang that can write WebAssembly was found. ${how} the Android NDK from Android Studio.`)
 }
 
 export function wasmEnvironment() {
