@@ -130,6 +130,8 @@ test "more, then less" {
 
 ## Layout and text
 
+The same view code runs on both hosts. Expo uses Fabric and Yoga. [Plasma](../standalone/README.md#try-tour) uses [Blood layout](../standalone/layout/README.md) and asks the platform to measure text. Check long labels at narrow widths on both platforms. Plasma currently supports left-to-right layout.
+
 Views are flexbox, as in React Native. A `col` puts its children below each other, a `row` beside each other and centred. Numbers are points.
 
 ```blood

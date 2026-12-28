@@ -1,5 +1,9 @@
 # Architecture
 
+Both hosts consume the same operations from Blood. Expo sends them to Fabric. [Plasma](#plasma-layout) computes frames in Blood and applies them to UIKit and Android Views.
+
+## Expo renderer
+
 React Native's renderer is not tied to React. Fabric offers a small API on `global.nativeFabricUIManager`: create a node, clone it with other props or children, commit a tree. React's reconciler is one client of that API. [ng-native](https://github.com/coralogix/ng-native) showed that Angular can be another. Here the client is a Blood program. `react-native` and `expo` stay normal, unmodified dependencies.
 
 ```

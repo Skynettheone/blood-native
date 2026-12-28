@@ -6,7 +6,7 @@ The iOS and Android builds compile this Blood package alongside the app. UIKit a
 
 The [adapter](adapter.c) walks the view tree in breadth-first order and measures text at its natural width. [Blood](src/plasma.blood) calculates content sizes from the leaves up, then assigns frames from the root down. The adapter asks native controls to measure again at their assigned width when necessary. It stops when the measured sizes settle or after eight passes.
 
-The native interface takes separate style, work and frame buffers. Lengths count floats. Each node uses 64 style values, 16 scratch values and 10 frame values. The first four output values are the parent-relative left, top, width and height. Next come four insets and the requested text width. The final value is reserved. A zero return means invalid input.
+The native interface takes separate style, work and frame buffers. Lengths count floats. Each node uses 64 style values, 16 scratch values and 10 frame values. The first four output values are the parent-relative left, top, width and height. Next come four insets and the requested text width. The final value is reserved. The adapter returns zero if the input is invalid, it cannot allocate its buffers or Blood rejects the tree. Both hosts skip placement and layout events for that root until the next successful draw.
 
 ## Checks
 

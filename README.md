@@ -68,6 +68,10 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
+Choose [Expo](#start-with-expo) for Expo Go, hot reload and Expo packages. To build from Blood source with UIKit or Android Views, [try Plasma](#try-plasma).
+
+### Start with Expo
+
 You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.23, and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
 
 ```sh
@@ -93,6 +97,17 @@ It works in PowerShell on 64-bit Windows 11, for the browser and for Android. iO
 - For `npx expo run:android`: a JDK. The build can fail because Windows limits a path to 260 characters. [Expo's guide](https://docs.expo.dev/troubleshooting/windows-long-paths/) says how to fix it.
 
 [Guide](docs/GUIDE.md) · [For coding agents](template/AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+
+### Try Plasma
+
+Clone this repository and install Blood 0.0.23. Boot one arm64 iPhone simulator or Android emulator. Replace `emulator-5580` with the serial shown by `adb devices`. From the repository root, run the pair of commands for your platform.
+
+| Target | Check the tools | Build and open Tour |
+| --- | --- | --- |
+| iPhone simulator | `standalone/plasma doctor ios` | `standalone/plasma run ios` |
+| Android emulator | `standalone/plasma doctor android` | `standalone/plasma run android examples/tour emulator-5580` |
+
+Tap **Explore demos** and open **Controls**. Pick a blood type and tap **Reset**. Try **Lists** to jump to row 5,000. [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Supported features](docs/STANDALONE-COVERAGE.md)
 
 ## An app
 
@@ -165,9 +180,13 @@ test "a tap counts" {
   <img src="docs/assets/hot-reload.gif" width="880" alt="A title and a color are changed in the code. The phone follows after each save and the count stays at 3.">
 </p>
 
-Save a `.blood` file and the phone follows, with its state kept. In Expo Go on an Android emulator that took 0.9 to 1.5 seconds from the save to the screen. If the code doesn't compile, the phone shows the file, the line and the message until it does.
+Expo keeps your app state when you save a `.blood` file. In Expo Go on an Android emulator that took 0.9 to 1.5 seconds from the save to the screen. If the code doesn't compile, the phone shows the file, the line and the message until it does.
+
+For Plasma, repeat the [run command](#try-plasma) after editing. This rebuilds and relaunches the app.
 
 ## What you get
+
+This list covers the default Expo workflow. Check [Plasma feature coverage](docs/STANDALONE-COVERAGE.md) for the standalone hosts.
 
 - **Native views.** Text, images, scroll views, long lists with rows of any height, fields, switches, pull to refresh and spinners. A step sends only what changed.
 - **Native screens.** Stacks, headers, modals and sheets with the system's own back gesture. A screen is open because you draw it.
@@ -197,13 +216,16 @@ What was tried so far, on one Mac:
 | --- | --- | --- |
 | Expo Go | Simulator, iOS 27.2: a new app, Tour, Pint, hot reload | Emulator, Android 16: a new app, Tour, Pint, hot reload |
 | Release build | Simulator, iOS 27.2: Tour, Pint and News as machine code | Emulator, Android 16: Tour, Pint, News and Counter as machine code |
-| A real phone | Not tried yet | Not tried yet |
+| Plasma Tour | 16 screens on the iPhone 18 Pro Max simulator, iOS 27.3 | 15 screens on an arm64 API 36 emulator. The test skips the camera prompt. |
+| Physical devices | [Tour in Expo Go](https://github.com/erkamyaman/blood-native/discussions/136). Plasma testing pending. | Plasma testing pending. |
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
 
 In the Android release build of Pint, the compiled app with its logic, view tree, diff and springs is a library of 384 KB. The rest of the 30 MB is React Native, Expo and the JavaScript copy.
 
 ## Speed
+
+These measurements cover the Expo build. Plasma has not been benchmarked here.
 
 <p align="center">
   <img src="docs/assets/benchmark.png" width="880" alt="Type one letter in a search of 50,000 names: 7 ms in Blood Native, 94 ms in React Native. Select a row: 2.1 and 16.7 ms. Swap two rows: 4.1 and 21.7 ms. Change every 10th row: 6.0 and 19.4 ms. Redraw 3,480 cells: 59 and 26 fps.">
@@ -224,7 +246,7 @@ Both draw through the same native renderer. The difference is the code before it
 
 The time goes from an update until the new views are laid out. The numbers are the middle of 5 runs of a release build with React Native 0.88.2, on an iPhone 18 Pro simulator on an M4 Mac. [All results, and how to run them yourself](examples/bench)
 
-While you develop, your code runs as JavaScript, and an update takes two to three and a half times as long as in React Native with `memo`. [`examples/speed`](examples/speed) compares that. A real phone, the start of the app and memory have not been measured.
+In Expo Go, your code runs as JavaScript, and an update takes two to three and a half times as long as in React Native with `memo`. [`examples/speed`](examples/speed) compares that. A real phone, the start of the app and memory have not been measured.
 
 ## How it works
 
@@ -235,7 +257,7 @@ While you develop, your code runs as JavaScript, and an update takes two to thre
   </picture>
 </p>
 
-Blood compares two versions of your screen and sends a short list of operations. A small host passes them to Fabric.
+Blood compares two versions of your screen and sends a short list of operations. In Expo, the host passes them to Fabric. In Plasma, [Blood computes the frames](standalone/layout/README.md) and the platform measures text and draws native views.
 
 Expo Go can't load your machine code, and its JavaScript engine has no WebAssembly. So in development your code becomes JavaScript. A release build uses the machine code. [The whole story](docs/ARCHITECTURE.md) · [How I built it](https://erkamyaman.dev/posts/how-i-built-blood-native/)
 
@@ -260,8 +282,8 @@ In this repository, `npm test` runs all tests and `npm run check` checks the typ
 ## Limits
 
 - **It is an early alpha,** made on 24 December 2026. Names can change. Blood itself is pre-alpha and says so.
-- **It was tried on a simulator and an emulator,** not on a real phone yet.
-- **Compiled code on Android needs a 64-bit ARM phone.** Others run the slower JavaScript copy. Android 9 and iOS 17 are the oldest versions.
+- **Plasma is experimental.** Its layout runs left to right. Test on a physical device before shipping. The iPhone build needs signing and provisioning.
+- **Android machine code requires arm64.** Expo can fall back to JavaScript. Plasma requires arm64 and has no JavaScript fallback.
 - **A drag doesn't work inside something that scrolls.** The scroll view takes the finger after a few points.
 - **Updates over the air** were tried by swapping the bundle by hand, not with EAS Update.
 

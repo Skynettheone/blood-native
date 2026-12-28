@@ -4,6 +4,14 @@ Blood Native Plasma builds the [Tour app](../examples/tour/src) for an Apple sil
 
 The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an arm64 emulator. [Build and test both hosts](../standalone/README.md). Keep using Expo for projects that need its plugins, development client or build services.
 
+## Layout checks
+
+Each platform matched 3,474 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 18 nested trees. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
+
+The Tour checks also cover the centered iOS logo overlay and the gap below the Android blood type buttons. The iOS simulator ran 16 screens. The Android emulator ran 15 and skipped the camera permission prompt. Physical camera, microphone and haptic behavior still need device testing.
+
+[Run the layout tests](../standalone/layout/README.md#checks) · [Run Tour](../standalone/README.md#try-tour)
+
 ## Tour dependencies
 
 The baseline is [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/). The installed Expo Tour workspace used for comparison resolved `expo@58.1.5` and `react-native@0.88.2`. The versions below also match the [lockfile](../package-lock.json). Compare [Tour's dependencies](../examples/tour/package.json) and [services](../examples/tour/index.js) with [Modules.swift](../standalone/ios/Modules.swift) and [Renderer.swift](../standalone/ios/Renderer.swift). “Wired” means an implementation exists for the listed operation only. The last column gives a check to run.
