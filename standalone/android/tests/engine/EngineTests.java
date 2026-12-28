@@ -12,15 +12,22 @@ public final class EngineTests extends Instrumentation {
     private static native int restCount();
     private static native int closeCount();
 
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private boolean malformedClose;
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        malformedClose = "malformed".equals(args.getString("closeFailure"));
+        start();
+    }
 
     @Override public void onStart() {
         Bundle result = new Bundle();
         runOnMainSync(() -> {
             try {
                 for (int failure = 1; failure <= 22; failure++) {
-                    result.putInt("case", failure);
-                    check(failure);
+                    int scenario = failure == 22 && malformedClose ? 23 : failure;
+                    result.putInt("case", scenario);
+                    check(scenario);
                 }
                 for (int attempt = 0; attempt < 30; attempt++) {
                     int[] refused = {0};
@@ -41,7 +48,11 @@ public final class EngineTests extends Instrumentation {
     private void check(int failure) {
         reset(failure);
         int[] failures = {0};
-        Engine engine = new Engine(() -> failures[0]++);
+        Engine engine = new Engine(() -> {
+            require(closeCount() == (failure == 1 ? 0 : 1), "Not closed before callback");
+            require(Engine.requiresRelaunch() == (failure == 22 || failure == 23), "Wrong restart policy");
+            failures[0]++;
+        });
         int[] commits = {0}, cancellations = {0};
         engine.onCall = (token, module, method, args) -> {};
         engine.onCancel = token -> {

@@ -10,7 +10,11 @@ func exercise(_ scenario: Int32) {
         var commits = 0
         engine.onChange = { commits += 1 }
         var stops = 0
-        engine.onStop = { stops += 1 }
+        engine.onStop = {
+            precondition(closes == (scenario == 1 ? 0 : 1))
+            precondition(Engine.requiresRelaunch == (scenario == 18 || scenario == 19))
+            stops += 1
+        }
         var cancelled = [Int]()
         engine.onCancel = { [weak engine] id in
             cancelled.append(id)
@@ -54,7 +58,7 @@ autoreleasepool {
     precondition(commits == 2 && steps == 2)
 }
 precondition(closes == 1)
-exercise(18)
+exercise(CommandLine.arguments.contains("malformed-close") ? 19 : 18)
 for _ in 0..<30 {
     autoreleasepool {
         let refused = Engine()

@@ -53,11 +53,7 @@ fn available_main(s: [f32], w: [f32], f: [f32], node: u64, axis: u64) -> f32 {
     let p = node*64
     let base = w[a+2+axis]
     let outer = base-w[a+4+axis]-w[a+6+axis]
-    if known(s[p+6+axis]) {
-        let limit = prop(s,p,6+axis,base)
-        if outer > limit { outer = limit }
-    }
-    positive(outer-inset(f,node,axis))
+    positive(bound(s,p,axis,outer,base)-inset(f,node,axis))
 }
 fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
     let p = node*64

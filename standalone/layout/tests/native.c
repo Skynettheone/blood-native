@@ -153,6 +153,10 @@ static void capped_percentages(void) {
     BNNodeStyleSetMaxWidth(panel,100);
     assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
     assert(BNNodeLayoutGetWidth(panel)==60 && BNNodeLayoutGetWidth(child)==40);
+    BNNodeStyleSetMinWidth(panel,200);
+    assert(BNNodeCalculateLayout(root,200,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(panel)==200 && BNNodeLayoutGetWidth(child)==90);
+    BNNodeStyleSetMinWidth(panel,0);
     BNNodeStyleSetMaxWidthPercent(panel,50);
     assert(BNNodeCalculateLayout(root,360,640,BNDirectionLTR));
     assert(BNNodeLayoutGetWidth(panel)==100 && BNNodeLayoutGetWidth(child)==80);

@@ -108,7 +108,8 @@ final class Modules {
                 self.engine?.reply(token, ok, status, body)
             }
         }
-        if let enabled, Self.restricted.contains(name), !enabled.contains(name) {
+        let cancelsReminder = name == "notifications" && (method == "cancel" || method == "cancelAll")
+        if let enabled, Self.restricted.contains(name), !enabled.contains(name), !cancelsReminder {
             finish(false, 403, "Module disabled in plasma.json")
             return
         }

@@ -36,7 +36,7 @@ uint32_t bn_step(uint32_t lo, uint32_t hi, const uint8_t *input, size_t input_le
     }
     switch (mode) {
         case 2: case 18: return 0;
-        case 4: return OUTPUT(6);
+        case 4: case 19: return OUTPUT(6);
         case 5: return OUTPUT(1, 2, UINT32_MAX);
         case 6: return OUTPUT(4, 12, UINT32_MAX);
         case 7: return 3;
@@ -71,5 +71,5 @@ uint32_t bn_rest(uint32_t lo, uint32_t hi, uint8_t *out, size_t length) {
 uint32_t bn_close(uint32_t lo, uint32_t hi) {
     assert(lo == 42 && hi == 0);
     closes++;
-    return mode == 18 ? 0 : 1;
+    return mode == 18 || mode == 19 ? 0 : 1;
 }

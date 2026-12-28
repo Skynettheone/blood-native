@@ -46,7 +46,8 @@ JNIEXPORT jlong JNICALL ENGINE(step)(JNIEnv *env, jobject self, jlong lo, jlong 
             [17] = {2, {6, 99}},
             [18] = {4, {3, 1, 1, (99 << 16) | 1}},
             [20] = {4, {3, 1, 1, (1 << 16) | 1}},
-            [21] = {3, {4, 1, 2147483647}}
+            [21] = {3, {4, 1, 2147483647}},
+            [23] = {1, {6}}
         };
         int bytes = malformed[fail].length * 4;
         memcpy((*env)->GetDirectBufferAddress(env, out), malformed[fail].words, bytes);
@@ -77,5 +78,5 @@ JNIEXPORT jlong JNICALL ENGINE(rest)(JNIEnv *env, jobject self, jlong lo, jlong 
 
 JNIEXPORT jlong JNICALL ENGINE(close)(JNIEnv *env, jobject self, jlong lo, jlong hi) {
     closes++;
-    return fail == 4 || fail == 22 ? 0 : 1;
+    return fail == 4 || fail == 22 || fail == 23 ? 0 : 1;
 }

@@ -5,6 +5,7 @@ appId: ${APP_ID}
 - assertVisible: "Saved"
 - assertVisible: "Blocked 6 of 6"
 - assertVisible: "Media 404"
+- assertVisible: "Cleanup 200"
 - stopApp
 - openLink: "${SCHEME}://resume"
 - tapOn:

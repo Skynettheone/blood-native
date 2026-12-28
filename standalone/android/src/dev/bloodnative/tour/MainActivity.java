@@ -218,7 +218,8 @@ public final class MainActivity extends Activity {
 
     private void call(int token,String name,String method,JSONArray args) {
         if (!engine.active(token)) return;
-        if (disabled.contains(name)) {
+        boolean cancelsReminder = "notifications".equals(name) && ("cancel".equals(method) || "cancelAll".equals(method));
+        if (disabled.contains(name) && !cancelsReminder) {
             engine.reply(token,false,403,"Module disabled in plasma.json");
             return;
         }

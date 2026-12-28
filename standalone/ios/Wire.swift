@@ -173,6 +173,12 @@ final class Engine {
         guard result == 0 else { return true }
         let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
         Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
+        stop()
+        return false
+    }
+
+    private func stop() {
+        stopped = true
         if opened {
             opened = false
             if bn_close(handle[0], handle[1]) == 0 {
@@ -180,12 +186,6 @@ final class Engine {
                 Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
             }
         }
-        stop()
-        return false
-    }
-
-    private func stop() {
-        stopped = true
         queue.removeAll()
         frameRequested = false
         frame?.invalidate()

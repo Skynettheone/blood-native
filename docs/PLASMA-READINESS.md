@@ -23,7 +23,7 @@ On Android API 36 arm64 with Blood 0.0.25, 30 ordinary activity recreations with
 
 On the iOS 27.2 arm64 simulator, 30 forced bounds traps with the same payload retained 31.12 MiB of allocated memory. Ordinary engine recreation grew allocations by at most 3,120 bytes per 30 cycles. The Swift engine was released each time, but cleanup failed in all 150 measured trap cycles. This probe ran the engine directly without the restart UI.
 
-Both hosts now block new engines in the same process when a trap is followed by a failed close. On iOS quit from the app switcher. On Android use the app settings to force stop and reopen. A successful close still allows an in-app restart. This limits repeated losses but cannot reclaim the first trapped allocation.
+Both hosts now block new engines in the same process when a trap or malformed output is followed by a failed close. On iOS quit from the app switcher. On Android use the app settings to force stop and reopen. A successful close still allows an in-app restart. This limits repeated losses but cannot reclaim the first trapped allocation.
 
 In an engine-only probe with a 1 MiB vector, the first failed step retained 1.036 MiB on iOS and 1.025 MiB on Android. Another 59 attempts to start engines in the same process were refused. Allocations grew by 64 bytes over those attempts on each simulator. Refused opens are not successful recoveries.
 

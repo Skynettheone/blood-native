@@ -5,15 +5,17 @@ pub struct State {
     replies: u64 = 0
     blocked: u64 = 0
     storage: str = "Loading"
+    cleanup: u32 = 0
     media: u32 = 0
     link: str = "No link"
 }
 
 @derive(Eq)
-pub enum Msg { Media(u32), Reply(u32), Read(u32, str), Saved(bool), Open(str) }
+pub enum Msg { Cleanup(u32), Media(u32), Reply(u32), Read(u32, str), Saved(bool), Open(str) }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
+        .Cleanup(status) => { s.cleanup = status }
         .Media(status) => { s.media = status }
         .Reply(status) => {
             s.replies += 1
@@ -32,7 +34,11 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
     let names = ["audio", "biometrics", "ExpoCamera", "location", "notifications", "sensors"]
     if s.replies < names.len() {
         let name = names[s.replies]
-        v.call(name, name, "probe", "[]") { move r => .Reply(r.status) }
+        let method = if name == "notifications" { "schedule" } else { "probe" }
+        v.call(name, name, method, "[]") { move r => .Reply(r.status) }
+    }
+    if s.cleanup == 0 {
+        v.call("cleanup", "notifications", "cancelAll", "[]") { move r => .Cleanup(r.status) }
     }
     if s.media == 0 {
         v.call("media", "intro", "load", "[]") { move r => .Media(r.status) }
@@ -45,6 +51,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
     v.col("screen", native.Style { flex: 1.0, background: native.WHITE, align: .Center, justify: .Center, gap: 16.0 }) { v =>
         let style = native.Style { font_size: 22.0, color: native.rgb(0x111111) }
         v.text("result", "Blocked ${s.blocked} of 6", style)
+        v.text("cleanup", "Cleanup ${s.cleanup}", style)
         v.text("media", "Media ${s.media}", style)
         v.text("storage", s.storage, style)
         v.text("link", s.link, style)

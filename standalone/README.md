@@ -45,7 +45,7 @@ plasma run android examples/tour emulator-5580
 
 If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID"`. To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
 
-Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Data from the old shared Tour container stays there and is not migrated.
+Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Unnamed apps use `plasmalocal-<hash>`. Regenerate development links that used `plasmalocal<hash>` before the separator was added. The app ID stays the same. Data from the old shared Tour container stays there and is not migrated.
 
 ## App permissions and version
 
@@ -63,7 +63,7 @@ For example, the [voice app](voice/plasma.json) needs the microphone. A versione
 }
 ```
 
-Use a short purpose for each of `camera`, `microphone`, `biometrics`, `location`, `motion` and `notifications` that the app uses. Rebuild after changes. The host returns 403 for calls to disabled modules. Enabling a module still requires user consent where the operating system asks for it. This profile controls declarations and dispatch. The native code is still linked.
+Use a short purpose for each of `camera`, `microphone`, `biometrics`, `location`, `motion` and `notifications` that the app uses. Rebuild after changes. The host returns 403 for calls to disabled modules except for `notifications.cancel` and `notifications.cancelAll`. When removing notification support, call `cancelAll` on the first launch after upgrading to clear pending Plasma reminders. This does not request permission. Disabling notifications alone leaves previous reminders in place until the app cancels them. Enabling a module still requires user consent where the operating system asks for it. This profile controls declarations and dispatch. The native code is still linked.
 
 Check the profile generator with `python3 standalone/tests/packaging.py`. Run `standalone/plasma run ios standalone/tests/permissions` or the Android equivalent. The fixture should show “Blocked 6 of 6” without prompting.
 

@@ -21,7 +21,7 @@ struct Style {
     float width, height;
     float grow = 0, shrink = 0, padding = 0, gap = 0;
     int direction = 0, justification = 0, alignment = 0, wrap = 0;
-    float ratio = 0, maxWidth = -1;
+    float ratio = 0, maxWidth = -1, minWidth = -1;
 };
 
 static bool checkTree(YGConfigRef config, const char *name, std::span<const Style> styles,
@@ -41,6 +41,7 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
             if (s.height >= 0) BNNodeStyleSetHeight(native, s.height);
             else if (s.height <= -2) BNNodeStyleSetHeightPercent(native, -s.height - 2);
         }
+        if (s.minWidth >= 0) BNNodeStyleSetMinWidth(native, s.minWidth);
         if (s.maxWidth >= 0) BNNodeStyleSetMaxWidth(native, s.maxWidth);
         else if (s.maxWidth <= -2) BNNodeStyleSetMaxWidthPercent(native, -s.maxWidth - 2);
         if (s.ratio > 0) BNNodeStyleSetAspectRatio(native, s.ratio);
@@ -61,6 +62,7 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
             if (s.height >= 0) YGNodeStyleSetHeight(node, s.height);
             else if (s.height <= -2) YGNodeStyleSetHeightPercent(node, -s.height - 2);
         }
+        if (s.minWidth >= 0) YGNodeStyleSetMinWidth(node, s.minWidth);
         if (s.maxWidth >= 0) YGNodeStyleSetMaxWidth(node, s.maxWidth);
         else if (s.maxWidth <= -2) YGNodeStyleSetMaxWidthPercent(node, -s.maxWidth - 2);
         if (s.ratio > 0) YGNodeStyleSetAspectRatio(node, s.ratio);
@@ -182,6 +184,11 @@ static int compareTrees(YGConfigRef config) {
         {.first = 2, .count = 1, .width = -1, .height = -1, .padding = 10, .direction = 2, .maxWidth = 100},
         {0, 0, -52, 20},
     };
+    const Style minimumRow[] = {
+        {1, 1, -1, -1},
+        {.first = 2, .count = 1, .width = -1, .height = -1, .padding = 10, .direction = 2, .maxWidth = 300, .minWidth = 250},
+        {0, 0, -52, 20},
+    };
     const Style percentageCap[] = {
         {1, 1, -1, -1},
         {.first = 2, .count = 1, .width = -1, .height = -1, .padding = 10, .direction = 2, .maxWidth = -52},
@@ -208,6 +215,8 @@ static int compareTrees(YGConfigRef config) {
             failures += !checkTree(config, "percentage cap", percentageCap, width, height);
             total += 11;
         }
+    failures += !checkTree(config, "minimum exceeds parent", minimumRow, 200, 640);
+    ++total;
     std::printf("Blood vs Yoga on nested trees: %d/%d matched\n", total - failures, total);
     return failures;
 }

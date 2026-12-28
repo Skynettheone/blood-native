@@ -125,19 +125,19 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         roots = Collections.emptyList();
     }
 
-    private void halt(boolean trapped) {
+    private void halt(boolean failed) {
         if (closed) return;
         closed = true;
         clock.removeFrameCallback(this);
         handler.removeCallbacksAndMessages(null);
         timers.clear();
+        if (close(lo, hi) == 0) {
+            if (failed) relaunch = true;
+            reportTrap("close");
+        }
         for (int token : calls) onCancel.cancel(token);
         calls.clear();
         nodes.clear();
-        if (close(lo, hi) == 0) {
-            if (trapped) relaunch = true;
-            reportTrap("close");
-        }
     }
 
     private void reportTrap(String operation) {
@@ -146,6 +146,10 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
 
     private void fail(String operation) {
         reportTrap(operation);
+        stopAfterFailure();
+    }
+
+    private void stopAfterFailure() {
         halt(true);
         onTrap.run();
     }
@@ -313,8 +317,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
             }
         } catch (InvalidWire error) {
             android.util.Log.e("Plasma", "Invalid Blood output at byte " + output.position(), error);
-            halt(false);
-            onTrap.run();
+            stopAfterFailure();
         } finally {
             running = false;
         }
