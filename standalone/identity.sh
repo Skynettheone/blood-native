@@ -21,7 +21,7 @@ elif [ "$app_dir" != "$tour_dir" ]; then
   suffix="$(printf '%s' "$app_dir" | shasum -a 256 | cut -c1-20)"
   slug="$(basename "$app_dir")"
   if [[ ! "$slug" =~ ^[a-zA-Z][a-zA-Z0-9_-]{0,39}$ ]]; then slug="Plasma"; fi
-  scheme="plasmalocal$suffix"
+  scheme="plasmalocal-$suffix"
   ios_id="dev.bloodnative.local.app$suffix"
   android_id="$ios_id"
 fi

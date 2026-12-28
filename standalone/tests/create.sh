@@ -58,6 +58,12 @@ test "$ios_id" != dev.bloodnative.tour
 test "$scheme" != bloodtour
 first="$ios_id"
 first_scheme="$scheme"
+(
+  BLOOD_APP="$tmp/firstapp"
+  echo "local${first#dev.bloodnative.local.app}" > "$BLOOD_APP/plasma.name"
+  source standalone/identity.sh
+  test "$scheme" != "$first_scheme"
+)
 mkdir -p "$tmp/another/counter"
 ln -s "$BLOOD_APP" "$tmp/alias"
 (

@@ -177,7 +177,7 @@ public final class MainActivity extends Activity {
 
     private String linkScheme() {
         String name = getPackageName();
-        if (name.startsWith("dev.bloodnative.local.app")) return "plasmalocal" + name.substring("dev.bloodnative.local.app".length());
+        if (name.startsWith("dev.bloodnative.local.app")) return "plasmalocal-" + name.substring("dev.bloodnative.local.app".length());
         if (name.startsWith("dev.bloodnative.recorder.debug")) return "plasmarecorder" + name.substring("dev.bloodnative.recorder.debug".length());
         return name.startsWith("dev.bloodnative.plasma.") ? "plasma" + name.substring(name.lastIndexOf('.') + 1) : "bloodtour";
     }
