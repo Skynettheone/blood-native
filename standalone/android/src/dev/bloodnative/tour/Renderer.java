@@ -492,7 +492,7 @@ final class Renderer {
             topInset() != renderedTop || bottomInset() != renderedBottom) return false;
         for (Node n : changes) {
             if (live.get(n.id) != n || views.get(n.id).getClass() != FrameLayout.class ||
-                n.props.containsKey("experimental_backgroundImage")) return false;
+                "formSheet".equals(str(n,"stackPresentation")) || n.props.containsKey("experimental_backgroundImage")) return false;
             if ((n.props.containsKey("backgroundColor") || n.props.containsKey("borderWidth")) &&
                 !(views.get(n.id).getBackground() instanceof GradientDrawable)) return false;
         }
