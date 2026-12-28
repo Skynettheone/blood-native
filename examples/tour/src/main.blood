@@ -4,6 +4,7 @@ namespace app
 pub struct State {
     playground: Playground = Playground {}
     repro: Repro = Repro {}
+    measure: GridRun = GridRun {}
     workload: u64 = 0
     gallery: f32 = 0.0
     origin: f32 = 0.0
@@ -51,6 +52,7 @@ pub struct State {
 pub enum Msg {
     EditPreview(PreviewEdit)
     Reproduce(ReproAction)
+    Measure(GridAction)
     Workload(u64)
     Artwork(u64)
     Scrub(native.Drag, f32)
@@ -116,6 +118,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
         .EditPreview(edit) => { s.playground.edit(move edit, mut cmds) }
         .Reproduce(action) => { reproduce(mut s.repro, action, mut cmds) }
+        .Measure(a) => { s.measure.step(a, cmds.time()) }
         .Workload(i) => { s.workload = i }
         .Artwork(i) => { s.gallery = i.to_f32() }
         .Scrub(drag, width) => {
@@ -188,6 +191,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.entered = true
             s.playground = Playground {}
             s.repro = Repro {}
+            s.measure = GridRun {}
             s.workload = 0
             s.gallery = 0.0
             s.phase = 0
@@ -201,6 +205,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.map = Map {}
         }
         .Close => {
+            s.measure = GridRun {}
             s.camera = .Check
             s.scanner = Scanner {}
             s.surface = ""
@@ -241,6 +246,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.link = move url
         }
         .Leave => {
+            if s.measure.running { s.measure.step(.Stop, cmds.time()) }
             s.left = cmds.time()
             if s.open == CAMERA {
                 s.camera = .Paused
