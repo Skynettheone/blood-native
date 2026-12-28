@@ -874,3 +874,53 @@ priv fn Test.play_recorded<S: std.Storable, Msg: std.Clone + std.Storable>(mut t
     }
     t.press_problem.is_empty()
 }
+
+pub struct ObservedEdge {
+    pub start: u64
+    pub step: Recorded
+    pub end: u64
+    pub hits: u64 = 1
+}
+
+pub struct ObservedMachine {
+    pub states: Vec<str> = []
+    pub edges: Vec<ObservedEdge> = []
+    pub ambiguous: bool = false
+}
+
+priv fn ObservedMachine.intern(mut m: ObservedMachine, move label: str) -> u64 {
+    for i in 0..m.states.len() {
+        if m.states[i] == label { return i }
+    }
+    m.states.push(move label)
+    m.states.len() - 1
+}
+
+priv fn ObservedMachine.visit(mut m: ObservedMachine, start: u64, step: Recorded, end: u64) {
+    for i in 0..m.edges.len() {
+        if m.edges[i].start == start && m.edges[i].step == step {
+            if m.edges[i].end == end {
+                m.edges[i].hits += 1
+                return
+            }
+            m.ambiguous = true
+        }
+    }
+    m.edges.push(ObservedEdge { start, step: step.clone(), end })
+}
+
+pub fn Test.machine<S: std.Storable, Msg: std.Clone + std.Storable>(
+    t: Test<S, Msg>, move initial: S, r: Recorder, label: fn(S) -> str,
+) -> Option<ObservedMachine> {
+    if !r.valid_prefix() { return .None }
+    let next = Test.open_in<S, Msg>(move initial, t.app.env, t.draw, t.on)
+    let m = ObservedMachine {}
+    let start = m.intern(label(next.app.state))
+    for i in 0..r.cursor {
+        if !next.play_recorded(r.steps[i]) { return .None }
+        let end = m.intern(label(next.app.state))
+        m.visit(start, r.steps[i], end)
+        start = end
+    }
+    .Some(move m)
+}

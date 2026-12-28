@@ -22,6 +22,8 @@ Call `request` only after the person chooses the feature. Installation, permissi
 
 A denied permission check returns the status in a successful reply. A location read or schedule call without access returns 403. Invalid arguments return 400, unavailable services return 503 and timeouts return 504. Location has a 15-second timeout and motion samples have two seconds. No background location, continuous streams, push delivery, recurring triggers or foreground banner delegate are provided. iOS controls notification presentation.
 
+Cancelling a call or restarting Plasma invalidates pending notification callbacks. An old authorization check cannot start a new prompt or schedule a reminder. An old list result cannot cancel reminders in the new session. A prompt or request already submitted to iOS can still finish.
+
 Run `standalone/ios/tests/device/run.sh <booted-simulator-udid>` from the repository root. The tests inject authorization, coordinates and notification storage, build real notification requests and check missing motion hardware on a simulator. They do not show prompts or schedule system notifications. Validate actual sensor readings, permission changes and background delivery on an iPhone before release.
 
 The scope follows Expo's [location](https://github.com/expo/expo/tree/ba99e9a0cd1faeda4fa1ae4607d0ab3e8bbc62f7/packages/expo-location/ios), [sensors](https://github.com/expo/expo/tree/ba99e9a0cd1faeda4fa1ae4607d0ab3e8bbc62f7/packages/expo-sensors/ios) and [notifications](https://github.com/expo/expo/tree/ba99e9a0cd1faeda4fa1ae4607d0ab3e8bbc62f7/packages/expo-notifications/ios) examples. The host talks directly to Core Location, Core Motion and User Notifications.

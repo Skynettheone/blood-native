@@ -151,12 +151,13 @@ private func execute(_ args: [Any], batch: Bool, db: OpaquePointer) throws -> [S
     return ["columns": columns, "rows": rows, "changes": !batch || writes ? sqlite3_changes(db) : 0]
 }
 
+private let databaseQueue = DispatchQueue(label: "blood.native.database", qos: .userInitiated)
+
 extension Modules {
     func installDatabase(file: URL = URL.applicationSupportDirectory.appending(component: "blood-native.sqlite")) {
-        let queue = DispatchQueue(label: "blood.native.database", qos: .userInitiated)
         for method in ["execute", "batch"] {
             register("sqlite", method) { args, finish in
-                queue.async {
+                databaseQueue.async {
                     do { finish(true, 200, try run(args, batch: method == "batch", file: file)) }
                     catch DatabaseError.invalid { finish(false, 400, "Invalid statement, arguments or result") }
                     catch DatabaseError.conflict { finish(false, 409, "Constraint failed") }

@@ -105,6 +105,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         if (relaunch) {
             lo = hi = 0;
             closed = true;
+            releaseBuffers();
             onTrap.run();
             return;
         }
@@ -112,6 +113,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
             lo = hi = 0;
             closed = true;
             reportTrap("open");
+            releaseBuffers();
             onTrap.run();
             return;
         }
@@ -138,6 +140,14 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         for (int token : calls) onCancel.cancel(token);
         calls.clear();
         nodes.clear();
+        names.clear();
+        listeners.clear();
+        if (!running) releaseBuffers();
+    }
+
+    private void releaseBuffers() {
+        input = null;
+        output = null;
     }
 
     private void reportTrap(String operation) {
@@ -320,6 +330,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
             stopAfterFailure();
         } finally {
             running = false;
+            if (closed) releaseBuffers();
         }
     }
 
@@ -494,7 +505,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private void run() {
         List<Node> paint = new ArrayList<>();
         Set<Node> dirty = new HashSet<>();
-        while (output.hasRemaining()) {
+        while (!closed && output.hasRemaining()) {
             int op = word() & 255;
             switch (op) {
                 case 1: {
