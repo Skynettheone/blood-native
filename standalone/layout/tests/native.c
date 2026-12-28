@@ -156,6 +156,17 @@ static void stretched_ratio(void) {
     BNNodeStyleSetDisplay(poster,BNDisplayFlex);
     assert(BNNodeCalculateLayout(page,260,600,BNDirectionLTR));
     assert(BNNodeLayoutGetHeight(card)==140 && BNNodeLayoutGetTop(next)==140);
+    BNNodeStyleSetFlexDirection(card,BNFlexDirectionRow);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==20 && BNNodeLayoutGetWidth(poster)==0);
+    BNNodeRef caption=BNNodeNew();
+    BNNodeInsertChild(card,caption,1);
+    BNNodeStyleSetHeight(caption,40);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==60 && BNNodeLayoutGetWidth(poster)==80);
+    BNNodeStyleSetDisplay(caption,BNDisplayNone);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==20 && BNNodeLayoutGetWidth(poster)==0);
     BNNodeFreeRecursive(page);
 }
 

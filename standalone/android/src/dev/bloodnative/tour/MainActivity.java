@@ -9,6 +9,8 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.FrameLayout;
+import java.util.HashMap;
+import java.util.Map;
 import org.json.*;
 
 public final class MainActivity extends Activity {
@@ -28,6 +30,7 @@ public final class MainActivity extends Activity {
     private final CameraView.Permission camera = new CameraView.Permission();
     private boolean stopped;
     private AlertDialog failure;
+    private final Map<Integer, AlertDialog> alerts = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable beat = new Runnable() {
         int count;
@@ -74,6 +77,8 @@ public final class MainActivity extends Activity {
         };
         engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
         engine.onCancel = token -> {
+            AlertDialog alert = alerts.remove(token);
+            if (alert != null) alert.dismiss();
             services.cancel(token);
             devices.cancel(token);
             pickers.cancel(token);
@@ -129,7 +134,10 @@ public final class MainActivity extends Activity {
             .setTitle("The app stopped responding")
             .setMessage("Restart to continue. Unsaved changes may be lost.")
             .setCancelable(false)
-            .setPositiveButton("Restart", (dialog, which) -> recreate())
+            .setPositiveButton("Restart", (dialog, which) -> {
+                getIntent().setData(null);
+                recreate();
+            })
             .setNegativeButton("Close", (dialog, which) -> finish())
             .show();
     }
@@ -251,7 +259,9 @@ public final class MainActivity extends Activity {
                         dialog.setButton(buttons[i],label,(d,which)->engine.reply(token,true,index,label));
                     }
                     dialog.setOnCancelListener(d->engine.reply(token,false,0,""));
+                    dialog.setOnDismissListener(d -> alerts.remove(token));
                     dialog.show();
+                    alerts.put(token, dialog);
                     return;
                 case "blood-native:screen-reader.announce": root.announceForAccessibility(text); break;
                 default:

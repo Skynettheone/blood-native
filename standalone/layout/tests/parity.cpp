@@ -150,6 +150,12 @@ static int compareTrees(YGConfigRef config) {
         {1, 1, -1, -1, 0, 0, 12, 0, 2, 1, 3},
         {.first = 0, .count = 0, .width = -1, .height = -1, .ratio = 9.f / 16.f},
     };
+    const Style mediaRow[] = {
+        {1, 1, -1, -1, 0, 0, 0, 0, 0, 0, 3},
+        {2, 2, -1, -1, 0, 0, 10, 0, 2, 0, 3},
+        {.first = 0, .count = 0, .width = -1, .height = -1, .ratio = 2},
+        {0, 0, 20, 40},
+    };
     const Style tiles[] = {
         {1, 1, -1, -1, 0, 0, 8, 0, 0, 1, 1},
         {2, 4, -102, -77, 0, 0, 12, 8, 2, 4, 1, 1},
@@ -163,7 +169,8 @@ static int compareTrees(YGConfigRef config) {
             failures += !checkTree(config, "tiles", tiles, width, height);
             failures += !checkTree(config, "video", video, width, height);
             failures += !checkTree(config, "portrait", portrait, width, height);
-            total += 5;
+            failures += !checkTree(config, "media row", mediaRow, width, height);
+            total += 6;
         }
     std::printf("Blood vs Yoga on nested trees: %d/%d matched\n", total - failures, total);
     return failures;

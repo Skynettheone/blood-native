@@ -26,3 +26,4 @@ fi
 standalone/ios/tests/trap/run.sh "$device"
 standalone/ios/tests/modules.sh "$device"
 standalone/ios/tests/render/run.sh "$device"
+standalone/ios/tests/recovery.sh "$device"
