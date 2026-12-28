@@ -1,0 +1,40 @@
+namespace app
+
+test "record and shrink cart taps, replay both versions and share a runnable test" {
+    for platform in [native.Platform.Ios, native.Platform.Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+        t.reply("fonts", 200, "")
+        t.open_link("tour://repro")
+        let p = "nav/page/page"
+        assert !t.has("$p/tools/export")
+        for key in ["add", "add", "coupon", "coupon", "remove", "remove"] {
+            t.tap("$p/cart/$key")
+        }
+        assert t.text("$p/bill/total") == "Total  -5"
+        t.tap("$p/minimize")
+        assert t.text("$p/tape") == "add → coupon → remove"
+        assert t.text("$p/count") == "6 taps reduced to 3"
+        t.tap("$p/actions/play")
+        t.wait(530.0)
+        assert t.text("$p/bill/total") == "Total  10"
+        t.wait(1100.0)
+        assert t.text("$p/bill/total") == "Total  -5"
+        t.tap("$p/tools/fix")
+        t.wait(1600.0)
+        assert t.text("$p/bill/total") == "Total  0"
+        t.tap("$p/tools/export")
+        let code = t.called("share", "text")
+        assert code.contains("empty baskets lose their coupon")
+        assert code.contains("nav/page/page/cart/coupon")
+        assert code.contains("Total  0")
+        t.tap("$p/tools/fix")
+        t.wait(1600.0)
+        assert t.text("$p/bill/total") == "Total  -5"
+        t.tap("$p/actions/play")
+        t.tap("$p/actions/clear")
+        t.wait(2000.0)
+        assert t.text("$p/count") == "0 taps recorded"
+        assert !t.has("$p/tools/export")
+        assert t.has("$p/cart/add")
+    }
+}

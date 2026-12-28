@@ -130,6 +130,8 @@ test "more, then less" {
 
 ## Layout and text
 
+The same view code runs on both hosts. Expo uses Fabric and Yoga. [Plasma](../standalone/README.md#try-tour) uses [Blood layout](../standalone/layout/README.md) and asks the platform to measure text. Check long labels at narrow widths on both platforms. Plasma currently supports left-to-right layout.
+
 Views are flexbox, as in React Native. A `col` puts its children below each other, a `row` beside each other and centred. Numbers are points.
 
 ```blood
@@ -311,7 +313,7 @@ v.accessibility_label("News by email")
 
 Place `v.accessibility_label` immediately after a field or switch to give it a name for screen readers.
 
-A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard.
+A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
 
 `native.Field` has more:
 
@@ -823,7 +825,7 @@ A save waits for a moment, so that many in a row are written once. When the app 
 
 ## Tests
 
-[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values.
+[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values. Pipe a copied trace into [replay](RECORDER.md#test-a-copied-trace) with `blood-native replay - --expect-text "Today"` to check the correct result.
 
 Tests run on your computer, in Blood, against the real view tree. `blood-native test` runs them.
 

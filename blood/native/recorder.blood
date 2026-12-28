@@ -90,22 +90,66 @@ priv fn Recorded.tuple(step: Recorded) -> str {
     }
 }
 
+fn Recorder.valid_prefix(r: Recorder) -> bool {
+    if r.cursor > 64 || r.cursor > r.limit || r.cursor > r.steps.len() { return false }
+    for i in 0..r.cursor { if !r.steps[i].valid() { return false } }
+    true
+}
+
+priv fn TraceGoal.valid(goal: TraceGoal) -> bool {
+    if !trace_path(goal.path) || !trace_text(goal.text) { return false }
+    if goal.require_path.is_empty() { return goal.require_text.is_empty() }
+    trace_path(goal.require_path) && trace_text(goal.require_text)
+}
+
 pub fn Recorder.trace(r: Recorder, goal: TraceGoal) -> str {
-    if r.cursor > 64 || r.cursor > r.limit || r.cursor > r.steps.len() { return "" }
-    if !trace_path(goal.path) || !trace_text(goal.text) { return "" }
+    if !r.valid_prefix() || !goal.valid() { return "" }
     let out = "{\"version\":1,\"steps\":["
     for i in 0..r.cursor {
-        if !r.steps[i].valid() { return "" }
         if i > 0 { out.push(",") }
         out.push(r.steps[i].tuple())
     }
     out.push("]")
     if goal.platform is .Android { out.push(",\"platform\":\"Android\"") }
     if goal.platform is .Web { out.push(",\"platform\":\"Web\"") }
-    if !goal.require_path.is_empty() || !goal.require_text.is_empty() {
-        if !trace_path(goal.require_path) || !trace_text(goal.require_text) { return "" }
+    if !goal.require_path.is_empty() {
         out.push(",\"require\":[\"${goal.require_path}\",${std.json.encode(goal.require_text)}]")
     }
     out.push(",\"expect\":[\"${goal.path}\",${std.json.encode(goal.text)}]}")
     move out
+}
+
+priv fn Recorded.call(step: Recorded) -> str {
+    match step {
+        .Tap(p) => "tap(\"$p\")"
+        .Press(p) => "press(\"$p\")"
+        .Release(p) => "release(\"$p\")"
+        .Cancel(p) => "cancel(\"$p\")"
+        .Pull(p) => "pull(\"$p\")"
+        .SwipeBack(p) => "swipe_back(\"$p\")"
+        .OpenTab(p) => "open_tab(\"$p\")"
+        .Focus(p) => "focus(\"$p\")"
+        .Blur(p) => "blur(\"$p\")"
+        .Wait(ms) => "wait($ms.0)"
+        .Back => "back()"
+        .Leave => "leave()"
+        .ComeBack => "come_back()"
+        .Settle => "settle()"
+    }
+}
+
+priv fn check_text(path: str, text: str) -> str {
+    "    assert t.has(\"$path\")\n    assert t.text(\"$path\") == ${std.json.encode(text)}\n"
+}
+
+pub fn Recorder.test_source(r: Recorder, goal: TraceGoal, use_init: bool) -> str {
+    if !r.valid_prefix() || !goal.valid() { return "" }
+    let start = if use_init { "init()" } else { "State {}" }
+    let platform = match goal.platform { .Android => "Android", .Web => "Web", .Ios => "Ios" }
+    let source = "namespace app\n\ntest \"recorded mobile regression\" {\n    let t = native.Test.open_in<State, Msg>($start, native.Env { platform: .$platform }, draw, on)\n"
+    for i in 0..r.cursor { source.push("    t.${r.steps[i].call()}\n") }
+    if !goal.require_path.is_empty() { source.push(check_text(goal.require_path, goal.require_text)) }
+    source.push(check_text(goal.path, goal.text))
+    source.push("}\n")
+    move source
 }

@@ -2,7 +2,7 @@ import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } 
 import { Modules, text, type Method, type Module } from '../src/modules'
 import type { Writer } from '../src/wire'
 import { loadSaved } from '../src/storage'
-import { BOX } from './dom'
+import { BOX, composing } from './dom'
 import { pictureSources } from './pictures'
 
 const ANNOUNCED_MS = 10_000
@@ -212,7 +212,7 @@ export class Browser implements Device {
 
   onBack(run: () => void): Subscription {
     const key = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') run()
+      if (event.key === 'Escape' && !composing(event)) run()
     }
     addEventListener('keydown', key)
     return { remove: () => removeEventListener('keydown', key) }

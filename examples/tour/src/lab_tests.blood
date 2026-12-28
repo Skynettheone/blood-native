@@ -1,0 +1,19 @@
+namespace app
+
+test "lab routes open, change and reset" {
+    let t = opened()
+    assert page_of("tour://benchmarks") == 16
+    t.tap("nav/home/page/16")
+    t.tap("nav/page/page/options/2")
+    assert t.has("nav/page/page/result2")
+    t.back()
+    t.tap("nav/home/page/16")
+    assert t.has("nav/page/page/result0")
+    t.back()
+    t.tap("nav/home/page/17")
+    t.tap("nav/page/page/options/3")
+    assert t.has("nav/page/page/title3")
+    t.drag("nav/page/page/stage", -180.0, 0.0, 200.0)
+    assert !t.has("nav/page/page/title3")
+    t.back()
+}

@@ -1,5 +1,15 @@
 # Record a sequence of actions
 
+## Test a copied trace
+
+If your development app has a **Copy trace** button, copy the trace and run this from the app folder on macOS. Replace `Today` with the text the recorded view should show.
+
+```sh
+pbpaste | npx blood-native replay - --expect-text "Today" --minimize --out src/bug_tests.blood
+```
+
+The dash reads JSON from standard input. The replacement changes only the expected text for the recorded path. Omit it to keep the original expectation. A reproduced mismatch exits 1 and writes the test. Fix the app and run `npx blood-native test` to verify it. Use a new output filename for each trace. MCP needs a file because it uses standard input for messages.
+
 ## Record interactions automatically
 
 Call `v.record_interactions()` at the start of each draw in a development build. Blood Native then records supported interactions as it dispatches them. No per-button calls to `record` are needed. The [tap meter](../examples/automatic/src/main.blood) shows how to offer a copy button.

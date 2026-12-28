@@ -1,5 +1,9 @@
 # Architecture
 
+Both hosts consume the same operations from Blood. Expo sends them to Fabric. [Plasma](#plasma-layout) computes frames in Blood and applies them to UIKit and Android Views.
+
+## Expo renderer
+
 React Native's renderer is not tied to React. Fabric offers a small API on `global.nativeFabricUIManager`: create a node, clone it with other props or children, commit a tree. React's reconciler is one client of that API. [ng-native](https://github.com/coralogix/ng-native) showed that Angular can be another. Here the client is a Blood program. `react-native` and `expo` stay normal, unmodified dependencies.
 
 ```
@@ -93,6 +97,12 @@ The JavaScript copy does the same work about 60 times slower. That is why it is 
 
 `examples/speed` and `examples/bench` compare the two.
 
+### Plasma rendering on iOS and Android
+
+A child’s props can change while its parent still sends the same list of children. Both hosts check child identity and order. When only background colors, opacity or transforms change on mounted surfaces, the hosts update those views directly. A different root, new children, a change in screen size or safe area, or any other prop sends the whole tree through layout.
+
+During layout, UIKit keeps sibling order when the managed views already occupy the front of the stack in the requested order. A child can send new text while the paragraph itself stays unchanged. Both hosts check the current text before reusing a label. UIKit compares UTF-8 bytes so it can distinguish a composed character from a sequence of code points that looks the same. Each UIKit label caches measurements for up to four widths and discards them when text, style or display traits change. UIKit can reuse up to 96 detached labels. It skips pooling during animations and while VoiceOver runs. Android reuses layout parameters and surface backgrounds when possible.
+
 ## Rules
 
 Breaking one of these breaks the design.
@@ -111,3 +121,15 @@ Breaking one of these breaks the design.
 
 - A trap in a native library doesn't throw. The function returns zero and `blood_last_trap_msg()` has the reason. The host turns that into an error. In development it is shown on the phone, in release it is logged and the last screen stays.
 - Blood is young and changes without notice. Pin the version you ship with.
+
+## Plasma layout
+
+The standalone hosts share [Blood layout](../standalone/layout/README.md). The C adapter collects native styles and text measurements. Blood computes frames, and the host applies them to native views. Each target builds its own copy of the layout workspace so simultaneous Android and iOS compiles cannot invalidate each other. The Expo renderer continues to use Fabric.
+
+### Liquid animation
+
+Both hosts call `bn_wave` once per animation frame. Blood advances the simulation twice and returns whether it still needs frames. Once the touch ends and both displacement and velocity settle, Blood clears the residual motion. iOS pauses its display link and Android stops scheduling redraws. Touching the surface wakes it again. With Reduce Motion on iOS or animators disabled on Android, the demo starts still.
+
+### Plasma frame scheduling
+
+When the iOS scene or controller becomes inactive, or Android loses window focus or visibility, the host pauses animation callbacks. It keeps one pending frame and resets the animation clock on resume so background time does not advance the spring. Timers and services keep their own lifecycle.
