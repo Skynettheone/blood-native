@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, join, resolve } from 'node:path'
 import { paint } from './color.mjs'
-import { bloodVersion, findBlood, findJdk, findNdk, findWasm2js, findWasmTools, jdkVersion, TESTED_BLOOD } from './toolchain.mjs'
+import { bloodVersion, findBlood, findJdk, findNdk, findWasm2js, findWasmTools, installCommand, jdkVersion, TESTED_BLOOD } from './toolchain.mjs'
 
 const attempt = (run) => {
   try {
@@ -61,7 +61,10 @@ export function examine(say, app = process.cwd()) {
   if (wasm.error) bad('WebAssembly clang', wasm.error.message)
   else good('WebAssembly clang', wasm.value.clang)
   if (findWasm2js().length === 1) good('wasm2js', findWasm2js()[0])
-  else good('wasm2js', 'the npm copy, `brew install binaryen` makes each save faster')
+  else {
+    const faster = installCommand('binaryen', 'binaryen')
+    good('wasm2js', faster ? `the npm copy, \`${faster}\` makes each save faster` : 'the npm copy')
+  }
 
   const manifestPath = join(resolve(app), 'package.json')
   const manifest = attempt(() => JSON.parse(readFileSync(manifestPath, 'utf8')))

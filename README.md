@@ -66,7 +66,7 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
-You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.23, and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
+You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.23, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
@@ -198,6 +198,8 @@ What was tried so far, on one Mac:
 | A real phone | Not tried yet | Not tried yet |
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
+
+On Ubuntu 26.04 (x86-64), a new app was tried in the browser and in Expo Go on an emulator with Android 16, with hot reload.
 
 In the Android release build of Pint, the compiled app with its logic, view tree, diff and springs is a library of 384 KB. The rest of the 30 MB is React Native, Expo and the JavaScript copy.
 

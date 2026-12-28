@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import childProcess from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -172,6 +172,50 @@ test('doctor promises a download of the tested Blood only where there is one', (
   } finally {
     Object.defineProperty(process, 'platform', platform)
     restore()
+  }
+})
+
+test('doctor names the packages of the system it runs on', (t) => {
+  const exists = fs.existsSync
+  t.mock.method(fs, 'existsSync', (path: string) => !/^\/(opt\/homebrew|usr\/local)\//.test(path) && exists(path))
+  syncBuiltinESMExports()
+  t.after(() => {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const says = (value: string, manager?: string) => {
+    const root = folder()
+    const tools = fakeTools(root)
+    const bin = join(root, 'bin')
+    mkdirSync(bin)
+    if (manager) script(join(bin, manager), '')
+    const restore = setEnv({ ...tools, BLOOD_CC: undefined, BLOOD_WASM_LD: undefined, BLOOD_WASM2JS: undefined, JAVA_HOME: undefined, ANDROID_NDK_HOME: undefined, ANDROID_HOME: undefined, ANDROID_SDK_ROOT: undefined, HOME: root, USERPROFILE: root, PATH: bin })
+    Object.defineProperty(process, 'platform', { ...platform, value })
+    const lines: string[] = []
+    try {
+      assert.equal(examine((line: string) => void lines.push(clean(line))), false)
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      restore()
+    }
+    return lines.filter((line) => /WebAssembly clang|wasm2js/.test(line)).join('\n')
+  }
+  for (const [manager, command] of [
+    ['apt-get', 'sudo apt-get install'],
+    ['dnf', 'sudo dnf install'],
+    ['pacman', 'sudo pacman -S'],
+    ['zypper', 'sudo zypper install'],
+    ['apk', 'sudo apk add'],
+  ]) {
+    const lines = says('linux', manager)
+    assert.ok(lines.includes(`Install one with \`${command} clang lld\`, or install the Android NDK`), lines)
+    assert.ok(lines.includes(`\`${command} binaryen\` makes each save faster`), lines)
+    assert.doesNotMatch(lines, /brew/)
+  }
+  for (const lines of [says('linux'), says('win32')]) {
+    assert.match(lines, /was found\. Install the Android NDK from Android Studio\./)
+    assert.match(lines, /the npm copy$/)
   }
 })
 
