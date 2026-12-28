@@ -3,12 +3,12 @@ package dev.bloodnative.tour;
 import android.view.View;
 import static android.view.View.MeasureSpec.*;
 
-final class Yoga {
+final class BloodLayout {
     static native long create();
     static native void free(long root);
     static native void add(long parent,long child);
     static native void style(long node,String key,String value);
-    static native void layout(long root,float width,float height);
+    static native boolean layout(long root,float width,float height);
     static native float[] frame(long node);
     static native void measure(long node,View view);
 
@@ -19,7 +19,15 @@ final class Yoga {
 
     private static float[] size(View view,float w,int wm,float h,int hm) {
         float d = view.getResources().getDisplayMetrics().density;
-        view.measure(spec(w,wm,d),spec(h,hm,d));
-        return new float[]{view.getMeasuredWidth()/d,view.getMeasuredHeight()/d};
+        int left=view.getPaddingLeft(), top=view.getPaddingTop();
+        int right=view.getPaddingRight(), bottom=view.getPaddingBottom();
+        boolean clear = !(view instanceof android.widget.Switch) && (left|top|right|bottom)!=0;
+        if (clear) view.setPadding(0,0,0,0);
+        try {
+            view.measure(spec(w,wm,d),spec(h,hm,d));
+            return new float[]{view.getMeasuredWidth()/d,view.getMeasuredHeight()/d};
+        } finally {
+            if (clear) view.setPadding(left,top,right,bottom);
+        }
     }
 }
