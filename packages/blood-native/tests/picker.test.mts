@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildScript } from '../tools/compile.mjs'
 import { openProject, repository, syncProject } from '../tools/project.mjs'
-import { broken, readSdk, type Os, type Sdk } from './expo-contract.mts'
+import { broken, readSdk, withoutComments, type Os, type Sdk } from './expo-contract.mts'
 import type { FakeNode } from './fake-native.mts'
 import { fake, openExample, wait } from './open.mts'
 
@@ -51,7 +51,9 @@ priv fn menu(s: State, mut v: native.View<Msg>) {
             .Pick(picked.selection)
         }
         v.native("content", "ExpoUI.SlotView", "{\\"name\\":\\"content\\"}", native.Style {}) { v =>
-            v.native("text", "ExpoUI.TextView", "{\\"text\\":\\"A\\",\\"modifiers\\":[{\\"$$type\\":\\"tag\\",\\"tag\\":\\"A\\"}]}", native.Style {}) { v => }
+            for item in ["A", "B"] {
+                v.native(item, "ExpoUI.TextView", "{\\"text\\":\\"$item\\",\\"modifiers\\":[{\\"$$type\\":\\"tag\\",\\"tag\\":\\"$item\\"}]}", native.Style {}) { v => }
+            }
         }
     }
 }
@@ -73,8 +75,9 @@ priv fn row(s: State, mut v: native.View<Msg>) {
 
 const app = await openExample('template')
 
+const root = mkdtempSync(join(tmpdir(), 'blood-native-picker-'))
+
 before(async () => {
-  const root = mkdtempSync(join(tmpdir(), 'blood-native-picker-'))
   cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || path.startsWith(join(repository, 'template/src')) })
   writeFileSync(join(root, 'src/main.blood'), APP)
   const project = openProject(root)
@@ -84,7 +87,10 @@ before(async () => {
   app.reload(readFileSync(join(project.work, 'app.js'), 'utf8'))
 })
 
-after(() => setTimeout(() => process.exit(), 300))
+after(() => {
+  rmSync(root, { recursive: true, force: true })
+  setTimeout(() => process.exit(), 300)
+})
 
 const sdk = readSdk(join(repository, 'node_modules/@expo/ui'))
 const omitted: [string, string][] = [['PickerView', 'systemImage'], ['SegmentedButtonView', 'enabled']]
@@ -107,7 +113,7 @@ const all = (view: string) => expoViews().filter((node) => nameOf(node) === view
 const sent = () => expoViews().map((node) => ({ view: nameOf(node), props: node.props }))
 
 function changed(os: Os, from: string | RegExp, to: string): Sdk {
-  const source = sdk[os].replace(from, to)
+  const source = withoutComments(sdk[os].replace(from, to))
   assert.notEqual(source, sdk[os], `the SDK has no ${from} to change`)
   return { ...sdk, [os]: source }
 }
@@ -150,6 +156,9 @@ test('a changed iOS contract names the view and the prop', async () => {
   assert.deepEqual(problems(inProps('var systemImage: String\\?'), 'var systemImage: String'), [`${picker} the SDK requires the prop systemImage, which Blood omits`])
   assert.deepEqual(problems(inProps('var systemImage: String\\?'), 'var note: String = "}"\n  @Field var systemImage: String'), [`${picker} the SDK requires the prop systemImage, which Blood omits`])
   assert.deepEqual(problems(inProps('var onSelectionChange = EventDispatcher\\(\\)'), ''), [`${picker} the SDK no longer declares the event onSelectionChange`])
+  for (const leftover of ['let unused = 0 // var onSelectionChange = EventDispatcher()', 'let note = "var onSelectionChange = EventDispatcher("']) {
+    assert.deepEqual(problems(inProps('var onSelectionChange = EventDispatcher\\(\\)'), leftover), [`${picker} the SDK no longer declares the event onSelectionChange`])
+  }
   assert.deepEqual(problems('ExpoUIView(PickerView.self)', ''), [`${picker} the SDK no longer registers this view`])
   assert.throws(() => problems('class PickerProps', 'class MenuProps'), /0 matches for class PickerProps/)
 })
@@ -161,6 +170,7 @@ test('a changed Android contract names the view and the prop', async () => {
   assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val active: Boolean = false,\n  val checked'), [`${button} the SDK no longer declares the prop selected`])
   assert.deepEqual(problems(/val enabled(?=: Boolean = true,\s+val colors: SegmentedButtonColors)/, 'val disabled'), [`${button} the SDK no longer declares the prop enabled`])
   assert.deepEqual(problems(/val enabled: Boolean = true(?=,\s+val colors: SegmentedButtonColors)/, 'val note: String = ")",\n  val enabled: Boolean'), [`${button} the SDK requires the prop enabled, which Blood omits`])
+  assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val selected: Boolean = false,\n  @Suppress("unused") val required: String,\n  val checked'), [`${button} the SDK requires the prop required, which Blood omits`])
   assert.deepEqual(problems(/(?<=<SegmentedButtonProps>\("SegmentedButtonView"\) \{\s+)val onButtonPressed by Event<Unit>\(\)/, ''), [`${button} the SDK no longer declares the event onButtonPressed`])
   assert.deepEqual(problems('("SegmentedButtonView")', '("ToggleView")'), [`${button} the SDK no longer registers this view`])
   assert.throws(() => problems('data class SegmentedButtonProps', 'data class ButtonishProps'), /0 matches for data class SegmentedButtonProps/)

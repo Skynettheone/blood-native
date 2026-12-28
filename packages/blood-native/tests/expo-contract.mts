@@ -33,7 +33,11 @@ export function readSdk(root: string): Sdk {
 
 function sources(folder: string, ending: string): string {
   const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith(ending))
-  return files.sort().map((file) => readFileSync(join(folder, file), 'utf8')).join('\n').replace(/^\s*\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+  return withoutComments(files.sort().map((file) => readFileSync(join(folder, file), 'utf8')).join('\n'))
+}
+
+export function withoutComments(source: string): string {
+  return source.replace(/"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/.*/g, (text) => (text.startsWith('"') ? text : ''))
 }
 
 export function broken(os: Os, sdk: Sdk, sent: Sent[], omitted: [view: string, prop: string][]): string[] {
@@ -82,7 +86,7 @@ function swiftProps(source: string, name: string): Declared {
     const [, prop, type = /^(true|false)$/.test(field[3]) ? 'Bool' : 'unknown', fallback] = field
     declared.props.set(prop, { type: type.replace(/\?$/, ''), optional: type.endsWith('?') || fallback !== undefined })
   }
-  declared.events.push(...[...body.matchAll(/var\s+(\w+)\s*=\s*EventDispatcher\(/g)].map((event) => event[1]))
+  declared.events.push(...[...body.matchAll(/^\s*(?:public\s+)?var\s+(\w+)\s*=\s*EventDispatcher\(/gm)].map((event) => event[1]))
   return declared
 }
 
@@ -99,9 +103,9 @@ function kotlin(source: string, view: string): Declared | null {
 
 function kotlinProps(source: string, name: string): Declared['props'] {
   const body = enclosed(source, only(source, `data class ${name}(?=\\s*\\()`), '(', ')')
-  const lines = body.replace(/\/\/.*$/gm, '').split(/,(?=\s*(?:@\w+\s+)?(?:override\s+)?va[lr]\s)/)
+  const lines = body.split(/,(?=\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:override\s+)?va[lr]\s)/)
   return new Map(lines.map((line) => {
-    const field = /^\s*(?:override\s+)?val\s+(\w+)\s*:\s*([^=]+?)\s*(=[\s\S]*)?$/.exec(line)
+    const field = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:override\s+)?val\s+(\w+)\s*:\s*([^=]+?)\s*(=[\s\S]*)?$/.exec(line)
     if (!field) throw new Error(`Cannot read ${name}: ${line.trim()}`)
     const [, prop, written, fallback] = field
     const type = written.replace(/^MutableState<(.*)>$/, '$1')
