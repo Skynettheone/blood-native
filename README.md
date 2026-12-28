@@ -216,7 +216,7 @@ What was tried so far, on one Mac:
 | --- | --- | --- |
 | Expo Go | Simulator, iOS 27.2: a new app, Tour, Pint, hot reload | Emulator, Android 16: a new app, Tour, Pint, hot reload |
 | Release build | Simulator, iOS 27.2: Tour, Pint and News as machine code | Emulator, Android 16: Tour, Pint, News and Counter as machine code |
-| Plasma Tour | 16 screens on the iPhone 18 Pro Max simulator, iOS 27.3 | 15 screens on an arm64 API 36 emulator. The test skips the camera prompt. |
+| Plasma Tour | 20 screens on the iPhone 18 Pro simulator, iOS 27.2 | 19 screens on an arm64 API 36 emulator. The test skips the camera prompt. |
 | Physical devices | [Tour in Expo Go](https://github.com/erkamyaman/blood-native/discussions/136). Plasma testing pending. | Plasma testing pending. |
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.

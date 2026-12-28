@@ -88,6 +88,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private ByteBuffer output = buffer(131072);
     private final long lo, hi;
     private boolean closed, running, scheduled, canGoBack;
+    private boolean framesActive = true;
     private int[] environment;
     private long lastFrame;
 
@@ -290,14 +291,27 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private void frame() {
         if (scheduled) return;
         scheduled = true;
+        if (framesActive) scheduleFrame();
+    }
+
+    void setFramesActive(boolean active) {
+        if (closed || active == framesActive) return;
+        framesActive = active;
+        lastFrame = 0;
+        if (!scheduled) return;
+        if (active) scheduleFrame();
+        else clock.removeFrameCallback(this);
+    }
+
+    private void scheduleFrame() {
         long now = System.nanoTime();
         if (now - lastFrame > 64000000L) lastFrame = now;
         clock.postFrameCallback(this);
     }
 
     @Override public void doFrame(long timestamp) {
+        if (closed || !framesActive || !scheduled) return;
         scheduled = false;
-        if (closed) return;
         float elapsed = Math.max(0, Math.min(64, (timestamp - lastFrame) / 1000000f));
         lastFrame = timestamp;
         write(5, bits(elapsed));
@@ -365,12 +379,17 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         }
     }
 
-    private void props(Node node) {
+    List<Node> paintChanges;
+    Set<Node> updates;
+
+    private boolean props(Node node) {
+        boolean paint = true;
         for (int i = output.getInt(); i > 0; i--) {
             int head = output.getInt();
             int id = head & 65535;
             String key = names.get(id);
             Object item = value(head >>> 16);
+            if (!key.equals("backgroundColor") && !key.equals("opacity") && !key.equals("transform")) paint = false;
             if (item == null || item == JSONObject.NULL) node.props.remove(key);
             else node.props.put(key, item);
             if (node.events != null && key.startsWith("on")) {
@@ -379,6 +398,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                 else node.events.remove(type);
             }
         }
+        return paint;
     }
 
     private Node readNode() {
@@ -388,12 +408,21 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         return node;
     }
 
-    private void children(Node node) {
-        node.children.clear();
-        for (int i = output.getInt(); i > 0; i--) node.children.add(readNode());
+    private boolean children(Node node) {
+        int count = output.getInt();
+        boolean changed = count != node.children.size();
+        for (int i = 0; i < count; i++) {
+            Node next = readNode();
+            if (i == node.children.size()) node.children.add(next);
+            else if (node.children.set(i, next) != next) changed = true;
+        }
+        if (node.children.size() > count) node.children.subList(count, node.children.size()).clear();
+        return changed;
     }
 
     private void run() {
+        List<Node> paint = new ArrayList<>();
+        Set<Node> dirty = new HashSet<>();
         while (output.hasRemaining()) {
             int op = output.getInt() & 255;
             switch (op) {
@@ -403,7 +432,9 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                     break;
                 }
                 case 2: case 19: {
+                    paint = null;
                     Node node = new Node(output.getInt(), name(), op == 19);
+                    dirty.add(node);
                     props(node);
                     children(node);
                     nodes.put(node.id, node);
@@ -411,13 +442,23 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                 }
                 case 3: case 4: case 5: {
                     Node node = readNode();
-                    if (op != 4) props(node);
-                    if (op != 3) children(node);
+                    if (op != 4 || node.kind.equals("Paragraph")) dirty.add(node);
+                    if (op != 4) {
+                        if (!props(node)) paint = null;
+                        else if (paint != null) paint.add(node);
+                    }
+                    if (op != 3 && children(node)) paint = null;
                     break;
                 }
                 case 6:
-                    roots = Collections.singletonList(readNode());
-                    onChange.run();
+                    Node root = readNode();
+                    paintChanges = roots.size() == 1 && roots.get(0) == root ? paint : null;
+                    roots = Collections.singletonList(root);
+                    updates = dirty;
+                    try { onChange.run(); }
+                    finally { paintChanges = null; updates = null; }
+                    dirty.clear();
+                    paint = new ArrayList<>();
                     animationMs = 0;
                     animationFlags = 0;
                     break;

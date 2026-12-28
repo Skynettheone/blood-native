@@ -75,3 +75,26 @@ priv fn blade(mut v: native.View<Msg>, phase: u64, part: f32, size: f32, i: u64,
         })
     }
 }
+
+pub fn gallery(s: State, mut v: native.View<Msg>, look: Look) {
+    let width = v.env.width - 48.0
+    let size = width.min((v.env.height - v.env.top - v.env.bottom - 274.0).max(80.0))
+    let start = s.gallery.to_u64()
+    let selected = (s.gallery + 0.5).to_u64()
+    v.col("page", native.Style { padding_bottom: v.env.bottom + 18.0, ..PAGE }) { v =>
+        v.text("label", "MOTION GALLERY", native.Style { font: .Mono, font_size: 14.0, color: look.blood })
+        v.text("title$selected", FORMS[selected], native.Style { font: look.anton, font_size: 64.0, line_height: 84.0, color: look.ink })
+        v.col("stage", native.Style { flex: 1.0, align: .Center, justify: .Center }) { v =>
+            v.on_drag { drag => .Scrub(drag, width) }
+            v.col("wheel", native.Style { width: size, height: size }) { v =>
+                for i in 0..BLADES { blade(mut v, start, s.gallery - start.to_f32(), size, i, look) }
+            }
+        }
+        v.text("hint", "Drag sideways or pick a shape", native.Style { color: look.soft, font_size: 16.0, margin_bottom: 16.0 })
+        v.row("options", native.Style { gap: 3.0 }) { v =>
+            for i in 0..FORMS.len() {
+                action(mut v, look, "$i", FORMS[i], .Artwork(i), native.Style { flex: 1.0, padding_y: 16.0, radius: 8.0, font_size: 12.0, background: if i == selected { look.deep } else { look.line }, color: look.ink })
+            }
+        }
+    }
+}

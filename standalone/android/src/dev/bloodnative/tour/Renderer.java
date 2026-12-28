@@ -222,27 +222,42 @@ final class Renderer {
 
     private static String contents(Node n) {
         if (n.kind.equals("RawText")) return str(n,"text");
+        if (n.children.size()==1) return contents(n.children.get(0));
         StringBuilder text = new StringBuilder();
         for(Node child:n.children) text.append(contents(child));
         return text.toString();
     }
 
-    private void update(Node n, View v, long box) {
-        Map<String,Object> props = n.props;
-        for(Map.Entry<String,Object> prop:props.entrySet()) {
-            Object val = prop.getValue();
-            if (val instanceof Float || val instanceof String) BloodLayout.style(box,prop.getKey(),val.toString());
-        }
-        v.setContentDescription((String)props.get("accessibilityLabel"));
-        v.setVisibility("none".equals(props.get("display")) ? View.GONE : View.VISIBLE);
+    private void appearance(Node n, View v) {
         v.setAlpha(dp(n,"opacity",1));
         v.setTranslationZ(px(dp(n,"zIndex",0)));
-        float[] t = (float[])props.get("transform");
+        float[] t = (float[])n.props.get("transform");
         v.setTranslationX(t == null ? 0 : px(t[0]));
         v.setTranslationY(t == null ? 0 : px(t[1]));
         v.setScaleX(t == null ? 1 : t[2]);
         v.setScaleY(t == null ? 1 : t[2]);
         v.setRotation(t == null ? 0 : t[3]);
+    }
+
+    private void update(Node n, View v, long box, boolean retained) {
+        Map<String,Object> props = n.props;
+        for(Map.Entry<String,Object> prop:props.entrySet()) {
+            Object val = prop.getValue();
+            if (val instanceof Float || val instanceof String) BloodLayout.style(box,prop.getKey(),val.toString());
+        }
+        if (retained && engine.updates != null && !engine.updates.contains(n)) {
+            if (v.getClass() == FrameLayout.class) return;
+            if (v.getClass() == TextView.class) {
+                TextView label = (TextView)v;
+                String value = contents(n);
+                if (!value.contentEquals(label.getText())) label.setText(value);
+                BloodLayout.measure(box,v);
+                return;
+            }
+        }
+        v.setContentDescription((String)props.get("accessibilityLabel"));
+        v.setVisibility("none".equals(props.get("display")) ? View.GONE : View.VISIBLE);
+        appearance(n,v);
         if (v instanceof TextureView) {
             v.setClipToOutline(false);
         } else if (props.containsKey("backgroundColor") || props.containsKey("borderWidth") || props.containsKey("experimental_backgroundImage")) {
@@ -328,7 +343,8 @@ final class Renderer {
 
     private long build(Node n, ViewGroup parent, int index) {
         View view = views.get(n.id);
-        if (live.get(n.id) != n) {
+        boolean retained = live.get(n.id) == n;
+        if (!retained) {
             if (view != null) discard(n.id);
             view = create(n);
             views.put(n.id,view);
@@ -338,14 +354,10 @@ final class Renderer {
             if (view.getParent() != null) ((ViewGroup)view.getParent()).removeView(view);
             if (parent instanceof ScrollView || parent instanceof HorizontalScrollView) parent.removeAllViews();
             parent.addView(view,index);
-        } else if (parent.getChildAt(index) != view) {
-            view.bringToFront();
-            int following = parent.getChildCount() - index - 1;
-            for (int i = 0; i < following; i++) parent.getChildAt(index).bringToFront();
         }
         long box = BloodLayout.create();
         boxes.put(n.id,box);
-        update(n,view,box);
+        update(n,view,box,retained);
         if (!(view instanceof FrameLayout)) return box;
         FrameLayout container = (FrameLayout)view;
         JSONObject nav = (JSONObject)n.props.get("navStateRequest");
@@ -353,6 +365,7 @@ final class Renderer {
         boolean sheet = "formSheet".equals(str(n,"stackPresentation"));
         Node visibleHeader = null;
         int next = 0;
+        boolean reorder = false;
         for (Node child : n.children) {
             if (child.kind.equals("RNSScreenStackHeaderConfig")) {
                 if (sheet || !Boolean.TRUE.equals(child.props.get("hidden"))) visibleHeader = child;
@@ -361,6 +374,9 @@ final class Renderer {
             boolean tab = child.kind.equals("RNSTabsScreenAndroid");
             if (tab && !str(child,"screenKey").equals(selected)) continue;
             long sub = build(child,container,next++);
+            View part = views.get(child.id);
+            if (container.getChildAt(next - 1) != part) reorder = true;
+            if (reorder) part.bringToFront();
             BloodLayout.add(box,sub);
             if (tab) BloodLayout.style(sub,"bottom",Integer.toString(56 + bottomInset()));
         }
@@ -373,12 +389,16 @@ final class Renderer {
         return box;
     }
 
+    private int topInset() {
+        return root.getRootWindowInsets() == null ? 0 : root.getRootWindowInsets().getSystemWindowInsetTop();
+    }
+
     private int bottomInset() {
         return root.getRootWindowInsets() == null ? 0 : Math.round(root.getRootWindowInsets().getSystemWindowInsetBottom()/density);
     }
 
     private void header(FrameLayout container,Node n,Node header,long box,boolean sheet) {
-        int inset = root.getRootWindowInsets() == null || sheet ? 0 : root.getRootWindowInsets().getSystemWindowInsetTop();
+        int inset = sheet ? 0 : topInset();
         if (sheet) {
             JSONArray stops = (JSONArray)n.props.get("sheetAllowedDetents");
             double size = stops == null ? 1 : stops.optDouble(0,1);
@@ -432,14 +452,20 @@ final class Renderer {
         if (box == null) return;
         float[] f = BloodLayout.frame(box);
         View v = views.get(n.id);
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(px(f[2]),px(f[3]));
-        p.leftMargin = px(f[0]);
-        p.topMargin = px(f[1]);
-        FrameLayout.LayoutParams old = (FrameLayout.LayoutParams)v.getLayoutParams();
-        if (old.width != p.width || old.height != p.height || old.leftMargin != p.leftMargin || old.topMargin != p.topMargin)
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)v.getLayoutParams();
+        int width = px(f[2]), height = px(f[3]), left = px(f[0]), top = px(f[1]);
+        if (p.width != width || p.height != height || p.leftMargin != left || p.topMargin != top) {
+            p.width = width;
+            p.height = height;
+            p.leftMargin = left;
+            p.topMargin = top;
             v.setLayoutParams(p);
+        }
         if (v instanceof TextView && !(v instanceof Switch)) {
-            v.setPadding(px(f[4]),px(f[5]),px(f[6]),px(f[7]));
+            int l = px(f[4]), t = px(f[5]), r = px(f[6]), b = px(f[7]);
+            if (v.getPaddingLeft()!=l || v.getPaddingTop()!=t || v.getPaddingRight()!=r || v.getPaddingBottom()!=b) {
+                v.setPadding(l,t,r,b);
+            }
         }
         if (Boolean.TRUE.equals(n.props.get("onLayout"))) {
             RectF rect = new RectF(f[0],f[1],f[0]+f[2],f[1]+f[3]);
@@ -459,7 +485,29 @@ final class Renderer {
         frames.remove(id);
     }
 
+    private int renderedWidth = -1, renderedHeight = -1, renderedTop, renderedBottom;
+
+    private boolean repaint(List<Node> changes) {
+        if (changes == null || changes.isEmpty() || root.getWidth() != renderedWidth || root.getHeight() != renderedHeight ||
+            topInset() != renderedTop || bottomInset() != renderedBottom) return false;
+        for (Node n : changes) {
+            if (live.get(n.id) != n || views.get(n.id).getClass() != FrameLayout.class ||
+                "formSheet".equals(str(n,"stackPresentation")) || n.props.containsKey("experimental_backgroundImage")) return false;
+            if ((n.props.containsKey("backgroundColor") || n.props.containsKey("borderWidth")) &&
+                !(views.get(n.id).getBackground() instanceof GradientDrawable)) return false;
+        }
+        for (Node n : changes) {
+            View view = views.get(n.id);
+            appearance(n,view);
+            if (!n.props.containsKey("backgroundColor") && !n.props.containsKey("borderWidth")) view.setBackground(null);
+            else ((GradientDrawable)view.getBackground()).setColor(num(n,"backgroundColor",Color.TRANSPARENT));
+        }
+        return true;
+    }
+
     void render() {
+        if (repaint(engine.paintChanges)) return;
+        renderedWidth = -1;
         rendering = true;
         try {
             boxes.clear();
@@ -467,7 +515,13 @@ final class Renderer {
             for (Node n:engine.roots) {
                 long tree = build(n,root,next++);
                 try {
-                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) place(n);
+                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) {
+                        place(n);
+                        renderedWidth = root.getWidth();
+                        renderedHeight = root.getHeight();
+                        renderedTop = topInset();
+                        renderedBottom = bottomInset();
+                    }
                     else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {
                     BloodLayout.free(tree);

@@ -6,7 +6,7 @@ For a development preview, change to `examples/tour` and run `npm start -- --go 
 
 The first screen plays the launch title with a short chime once. The wordmark stays in place while the drop from the closing shot repeats with a soft sound from the Liquid synth. Reduce Motion and builds without Expo Video use the still mark. Tap **Explore demos** to open the menu. A link such as `tour://liquid` opens its demo directly. Going back returns to the menu.
 
-The numbered menu groups the demos under **Motion & gestures**, **Native controls** and **More demos**. Open **Controls** to type a name, choose a blood type, toggle its visibility on the badge and in shared text, and preview the system share sheet. Reset clears both fields. On iOS, the tour uses SwiftUI buttons and a menu picker through Expo UI. Other hosts fall back to Blood Native controls.
+The numbered menu groups the demos under **Motion & gestures**, **Native controls**, **More demos** and **Lab**. Open **Controls** to type a name, choose a blood type, toggle its visibility on the badge and in shared text, and preview the system share sheet. Reset clears both fields. On iOS with Expo UI available, the tour uses SwiftUI buttons and a menu picker through Expo UI. Other hosts fall back to Blood Native controls.
 
 Open **Pulse**. Slowly slide up over the drop to open the iris. Slide down to reverse. Tap the artwork or Morph to move one pose forward with a selection haptic. Back out and reopen to reset. Enable Reduce Motion for discrete poses. Try Cards for a throw gesture, Sheets for native inputs, and Lists for a jump to row 5,000.
 
@@ -22,7 +22,7 @@ The demo uses Expo Camera for the preview and the QR scanner only. It does not r
 
 ## Liquid
 
-Open Liquid, tap a blob to splash it, then hold and drag to pull the fluid. The canvas fills the available space in either orientation. The upstream demo pauses animation with Reduce Motion.
+In the Expo version, open Liquid, tap a blob to splash it, then hold and drag to pull the fluid. The canvas fills the available space in either orientation. The upstream demo pauses animation with Reduce Motion.
 
 [Anomaly](https://github.com/anomalyco) wrote the [Blood fluid simulation](https://github.com/anomalyco/blood/blob/8b1bc3813c07cb491d86aebfea9687aebc744663/site/airlock/ink.blood) and the [WebGL2 renderer and input handlers](https://github.com/anomalyco/blood/blob/8b1bc3813c07cb491d86aebfea9687aebc744663/site/Finale.tsx) for [blood-lang.org](https://blood-lang.org/#wasm). Tour hosts that exhibit inside an Expo WebView using Blood Native's native view bridge. The simulation runs as WebAssembly. This screen requires WebView, WebGL2 and WebAssembly.
 
@@ -31,3 +31,15 @@ The [upstream MIT license](fluid/LICENSE) covers the unmodified Finale source sn
 The first Expo build needs curl and network access to fetch the two WebAssembly files from the pinned upstream commit. Metro checks both SHA-256 digests before caching them in `fluid/.build` and verifies them on every build. The app runs the embedded files offline. Plasma skips this step.
 
 Run `node fluid/check.cjs` to verify the binary and the splash and pull behavior. Restart Metro after changing the embed.
+
+
+## Lab
+
+Scroll to the end of the menu. Both Plasma and Expo use the same Blood pages.
+
+- **Playground** updates a native label while you type. Change its size, weight or color and share the generated Blood snippet. Paste it inside a draw function with a view named `v`.
+- **Repro** records up to 32 taps in a deliberately broken cart. Tap Add, Coupon, Coupon, Remove. The empty cart still has a discount. Minimize failure removes unnecessary taps, then Try fix replays the shorter trace with the coupon cleared. Share test exports a test for Tour. Save it as `examples/tour/src/cart_tests.blood` and run the app tests above. It should fail until you fix the actual cart logic. Try fix only changes the preview. If you fix the demo cart itself, update the original failure expectations in `repro_tests.blood` and both hosts’ Tour checks. They deliberately exercise the broken version.
+- **Gallery** uses the 24 strips from Pulse. Drag horizontally to scrub through five shapes or tap a shape to jump to it.
+- **Benchmarks** shows the three recorded launch rounds for each workload, in order, below its median. The iPhone 18 Pro simulator ran iOS 27.2 on an M4 Mac. Search, select and append measure dispatch until the main loop went idle. Animation counts display ticks with fresh updates. Plasma started on the main thread in a separate process. The two other builds started in JavaScript and shared a process. The exact comparison revision is unverified. These figures are historical even when you open the page on Android.
+
+On Plasma, Liquid runs a native wave simulation. Touch it to wake it. It stops drawing once the wave settles.

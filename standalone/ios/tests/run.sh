@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 device="${1:-booted}"
 standalone/ios/run.sh "$device"
+(cd .build/standalone/project && blood test bn_host)
 app=.build/standalone/Tour.app
 codesign --verify "$app"
 if find "$app" -type f | grep -Ei '\.(js|mjs|jsbundle|hbc|wasm)$'; then

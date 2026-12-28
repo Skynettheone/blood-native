@@ -158,10 +158,11 @@ JNIEXPORT void JNICALL LAYOUT(style)(JNIEnv *env, jclass cls, jlong node, jstrin
     (*env)->ReleaseStringUTFChars(env,value,v);
 }
 
-extern void bn_wave(float *field, size_t count, float x, float pull);
-JNIEXPORT void JNICALL Java_dev_bloodnative_tour_LiquidView_wave(JNIEnv *env, jclass cls, jfloatArray a, jfloat x, jfloat pull) {
+extern uint32_t bn_wave(float *field, size_t count, float x, float pull);
+JNIEXPORT jboolean JNICALL Java_dev_bloodnative_tour_LiquidView_wave(JNIEnv *env, jclass cls, jfloatArray a, jfloat x, jfloat pull) {
     float *p = (*env)->GetFloatArrayElements(env,a,NULL);
-    if (!p) return;
-    bn_wave(p, (*env)->GetArrayLength(env,a), x,pull);
+    if (!p) return JNI_FALSE;
+    uint32_t moving = bn_wave(p, (*env)->GetArrayLength(env,a), x,pull);
     (*env)->ReleaseFloatArrayElements(env,a,p,0);
+    return moving ? JNI_TRUE : JNI_FALSE;
 }

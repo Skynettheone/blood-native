@@ -3,7 +3,8 @@ import UIKit
 final class Node {
     let id: Int
     let kind: String
-    var props: [String: Any] = [:]
+    var needsUpdate = true
+    var props: [String: Any] = [:] { didSet { needsUpdate = true } }
     var children: [Node] = []
     fileprivate var foreignEvents: [String: Int] = [:]
     fileprivate let foreign: Bool
@@ -90,21 +91,25 @@ private final class Output {
         }
     }
 
-    func props(_ node: Node) {
+    @discardableResult func props(_ node: Node) -> Bool {
+        var paintOnly = true
         for _ in 0..<word() {
             let head = word()
             let id = head & 65535
             let key = names[id]!
             let item = value(head >> 16)
+            if key != "backgroundColor" && key != "opacity" && key != "transform" { paintOnly = false }
             node.props[key] = item
             if node.foreign && key.hasPrefix("on") {
                 node.foreignEvents["top" + key.dropFirst(2)] = item as? Bool == true ? id : nil
             }
         }
+        return paintOnly
     }
 }
 
 final class Engine {
+    private(set) var paintChanges: [Node]?
     private(set) var roots: [Node] = []
     var onChange: () -> Void = {}
     var onCall: (Int, String, String, Any) -> Void = { _, _, _, _ in }
@@ -118,6 +123,9 @@ final class Engine {
     private var timers: [Int: DispatchWorkItem] = [:]
     private var lastFrame: CFTimeInterval = 0
     private var frame: CADisplayLink?
+    private var framesActive = true
+    private var frameRequested = false
+    var framesRunning: Bool { frame?.isPaused == false }
     private var environment: [UInt32] = []
     private var queue: [UInt32] = []
     private let out = Output()
@@ -262,7 +270,17 @@ final class Engine {
         @objc func tick() { engine?.tick() }
     }
 
+    func setFramesActive(_ active: Bool) {
+        guard active != framesActive else { return }
+        framesActive = active
+        lastFrame = 0
+        if active && frameRequested { requestFrame() }
+        else { frame?.isPaused = true }
+    }
+
     private func tick() {
+        guard framesActive && frameRequested else { return }
+        frameRequested = false
         frame?.isPaused = true
         let now = CACurrentMediaTime()
         let elapsed = min(64, (now - lastFrame) * 1000)
@@ -270,7 +288,9 @@ final class Engine {
         send([5, Float(elapsed).bitPattern])
     }
 
-    private func requestFrame() {
+    func requestFrame() {
+        frameRequested = true
+        guard framesActive else { return }
         if frame == nil {
             let target = FrameTarget()
             target.engine = self
@@ -287,6 +307,7 @@ final class Engine {
     }
 
     private func run() {
+        var paint: [Node]? = []
         var animation: (Double, Int)?
         while out.at < out.end {
             let op = out.word() & 255
@@ -297,21 +318,36 @@ final class Engine {
                     out.names[base + index] = name
                 }
             case 2, 19:
+                paint = nil
                 let node = Node(id: out.word(), kind: out.name(), foreign: op == 19)
                 out.props(node)
                 node.children = children()
                 nodes[node.id] = node
             case 3, 4, 5:
                 let node = nodes[out.word()]!
-                if op != 4 { out.props(node) }
-                if op != 3 { node.children = children() }
+                if op != 4 {
+                    if out.props(node) { paint?.append(node) }
+                    else { paint = nil }
+                }
+                if op != 3 {
+                    if node.kind == "Paragraph" { node.needsUpdate = true }
+                    let next = children()
+                    if !node.children.elementsEqual(next, by: { $0 === $1 }) {
+                        paint = nil
+                        node.children = next
+                    }
+                }
             case 6:
-                roots = [nodes[out.word()]!]
+                let root = nodes[out.word()]!
+                paintChanges = roots.first === root ? paint : nil
+                roots = [root]
                 if let (duration, flags) = animation, !UIAccessibility.isReduceMotionEnabled {
                     UIView.animate(withDuration: duration, delay: 0, usingSpringWithDamping: flags & 1 == 1 ? 0.7 : 1,
                                    initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: onChange)
                     animation = nil
                 } else { onChange() }
+                paintChanges = nil
+                paint = []
             case 7: nodes[out.word()] = nil
             case 8:
                 let name = out.word()

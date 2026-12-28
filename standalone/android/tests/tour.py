@@ -48,6 +48,7 @@ snapshot('cover')
 tap(labels()['Explore demos'])
 menu = labels()
 snapshot('menu')
+
 for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LISTS FEED STYLE EVENTS VIDEO PLACES'.split():
     tap(menu[page])
     snapshot(page.lower())
@@ -65,5 +66,55 @@ for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LIS
     if (out / (page.lower()+'.png')).read_bytes() == (out / ('returned-'+page.lower()+'.png')).read_bytes():
         raise RuntimeError('No change after back on ' + page)
     print('Opened and returned from',page,flush=True)
-if 'CAMERA' not in labels():
+if 'LIQUID' not in labels():
     raise RuntimeError('Expected the menu after Back')
+
+
+def open_page(page):
+    for attempt in range(3):
+        menu = labels()
+        if page in menu:
+            tap(menu[page])
+            return
+        width,height=map(int,re.findall(r'\d+',adb('shell','wm','size').decode())[-2:])
+        adb('shell','input','swipe',str(width//2),str(height*3//4),str(width//2),str(height//4),'350')
+        time.sleep(0.8)
+    raise RuntimeError('Missing page '+page)
+
+def expect(title):
+    if title not in labels():
+        raise RuntimeError('Missing '+title)
+
+for page in ['REPRO','GALLERY','BENCHMARKS','PLAYGROUND']:
+    open_page(page)
+    snapshot(page.lower())
+    if page == 'REPRO':
+        for step in ['Add','Coupon','Coupon','Remove','Minimize failure']:
+            tap(labels()[step])
+        expect('4 taps reduced to 3')
+        snapshot('failure')
+        tap(labels()['Try fix'])
+        time.sleep(2)
+        expect('Passed · Coupon cleared')
+        snapshot('fixed')
+    if page == 'GALLERY':
+        tap(labels()['BLOOM'])
+        time.sleep(1)
+        snapshot('bloom')
+        point=labels()['BLOOM']
+        adb('shell','input','swipe',point[0],str(int(point[1])//2),'120',str(int(point[1])//2),'400')
+        time.sleep(1)
+        snapshot('scrub')
+        expect('MOTION GALLERY')
+        if (out / 'bloom.png').read_bytes() == (out / 'scrub.png').read_bytes():
+            raise RuntimeError('Gallery did not change on drag')
+    if page == 'BENCHMARKS':
+        tap(labels()['Append'])
+        expect('Append 1,000 to 10,000 rows')
+        snapshot('append')
+    if page == 'PLAYGROUND':
+        expect('Hello, Blood')
+        tap(labels()['Reset'])
+    adb('shell','input','keyevent','BACK')
+    time.sleep(0.6)
+    print('Checked',page,flush=True)

@@ -8,7 +8,9 @@ The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an ar
 
 Each platform matched 3,474 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 18 nested trees. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
 
-The Tour checks also cover the centered iOS logo overlay and the gap below the Android blood type buttons. The iOS simulator ran 16 screens. The Android emulator ran 15 and skipped the camera permission prompt. Physical camera, microphone and haptic behavior still need device testing.
+The Tour checks also cover the centered iOS logo overlay and the gap below the Android blood type buttons. The iOS simulator ran 20 screens. The Android emulator ran 19 and skipped the camera permission prompt. Physical camera, microphone and haptic behavior still need device testing.
+
+The [Lab pages](../examples/tour/README.md#lab) cover editing a label, reducing a failed cart interaction, switching between recorded workloads and controlling the motion gallery.
 
 [Run the layout tests](../standalone/layout/README.md#checks) · [Run Tour](../standalone/README.md#try-tour)
 
@@ -101,4 +103,4 @@ bash standalone/ios/tests/modules.sh booted
 bash standalone/ios/tests/render/run.sh booted
 ```
 
-The [renderer checks](../standalone/ios/tests/render/main.swift) use simulated input across the 16 demo pages and need the libraries built by `run.sh`. The [module checks](../standalone/ios/tests/main.swift) use a test engine and exercise callbacks. Camera permission fixtures and a missing simulator camera cannot verify live capture or QR recognition.
+The [renderer checks](../standalone/ios/tests/render/main.swift) use simulated input across the 20 demo pages and need the libraries built by `run.sh`. The [module checks](../standalone/ios/tests/main.swift) use a test engine and exercise callbacks. Camera permission fixtures and a missing simulator camera cannot verify live capture or QR recognition.
