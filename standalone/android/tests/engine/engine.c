@@ -29,7 +29,7 @@ JNIEXPORT jlong JNICALL ENGINE(open)(JNIEnv *env, jobject self, jobject out) {
 
 JNIEXPORT jlong JNICALL ENGINE(step)(JNIEnv *env, jobject self, jlong lo, jlong hi, jobject in, jint size, jobject out) {
     if (++steps > 1) {
-        if (fail == 2) return 0;
+        if (fail == 2 || fail == 22) return 0;
         if (fail == 3 || fail == 14 || fail == 15) return 262145;
         if (fail == 12) return UINT32_MAX - 2;
         if (fail == 13) return 6;
@@ -77,5 +77,5 @@ JNIEXPORT jlong JNICALL ENGINE(rest)(JNIEnv *env, jobject self, jlong lo, jlong 
 
 JNIEXPORT jlong JNICALL ENGINE(close)(JNIEnv *env, jobject self, jlong lo, jlong hi) {
     closes++;
-    return fail == 4 ? 0 : 1;
+    return fail == 4 || fail == 22 ? 0 : 1;
 }

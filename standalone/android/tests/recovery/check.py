@@ -29,16 +29,22 @@ def tap(items, label):
     time.sleep(0.5)
 
 adb('shell', 'am', 'start', '-W', '-S', '-n', component, '-d', scheme + '://broken')
-pid = adb('shell', 'pidof', app)
-tap(screen(failure, 'Restart', 'Close'), 'Restart')
-tap(screen('Count 0', 'More'), 'More')
+def relaunch():
+    pid = adb('shell', 'pidof', app)
+    items = screen(failure, 'Settings', 'Close')
+    if 'restart' in items:
+        raise AssertionError('Offered restart after cleanup failed')
+    tap(items, 'Close')
+    log = adb('logcat', '-d', '--pid=' + pid, 'Plasma:E', 'WindowManager:E', '*:S')
+    if 'Blood trapped during step: trap: bounds_check' not in log or 'WindowLeaked' in log:
+        raise AssertionError(log)
+    adb('shell', 'am', 'start', '-W', '-S', '-n', component)
+    if not pid or adb('shell', 'pidof', app) == pid:
+        raise AssertionError('Expected a fresh process')
+    tap(screen('Count 0', 'More'), 'More')
+    screen('Count 1')
+
+relaunch()
 tap(screen('Count 1', 'Ask'), 'Ask')
-tap(screen(failure, 'Restart', 'Close'), 'Restart')
-tap(screen('Count 0', 'More'), 'More')
-screen('Count 1')
-if not pid or adb('shell', 'pidof', app) != pid:
-    raise AssertionError('Restart replaced the process')
-log = adb('logcat', '-d', '--pid=' + pid, 'Plasma:E', 'WindowManager:E', '*:S')
-if log.count('Blood trapped during step: trap: bounds_check') != 2 or 'WindowLeaked' in log:
-    raise AssertionError(log)
-print('Recovered from a launch link and a timer trap with an alert open')
+relaunch()
+print('Recovered in a fresh process after a launch link and a timer trap with an alert open')

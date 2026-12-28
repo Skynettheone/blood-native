@@ -143,6 +143,21 @@ public final class MainActivity extends Activity {
         if (isFinishing() || isDestroyed() || failure != null) return;
         audio.foreground(false);
         renderer.stopMedia();
+        if (Engine.requiresRelaunch()) {
+            failure = new AlertDialog.Builder(this)
+                .setTitle("The app stopped responding")
+                .setMessage("Force stop this app in Settings and reopen it. Unsaved changes may be lost.")
+                .setCancelable(false)
+                .setPositiveButton("Settings", (dialog, which) -> {
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    try { startActivity(intent); }
+                    catch (ActivityNotFoundException ignored) {}
+                    finishAndRemoveTask();
+                })
+                .setNegativeButton("Close", (dialog, which) -> finishAndRemoveTask())
+                .show();
+            return;
+        }
         failure = new AlertDialog.Builder(this)
             .setTitle("The app stopped responding")
             .setMessage("Restart to continue. Unsaved changes may be lost.")

@@ -25,9 +25,9 @@ The target uses a separate bundle identifier and the bloodtour URL scheme. The E
 
 ## Runtime traps
 
-If Blood reports a trap while opening the app, stepping or fetching a larger result, Plasma stops sending events and cancels tasks that support cancellation. Queued work such as SQLite writes can still finish, but Plasma discards late replies. The last committed screen stays behind a restart prompt. Restarting opens a new app state and does not retry the failed action. Unsaved changes may be lost.
+If Blood reports a trap while opening the app, stepping or fetching a larger result, Plasma stops sending events and cancels tasks that support cancellation. Queued work such as SQLite writes can still finish, but Plasma discards late replies. If the failed engine closes cleanly, the last committed screen stays behind a restart prompt. When a trap also prevents cleanup, quit from the app switcher and reopen the app to free the failed runtime. Restarting opens a new app state and does not retry the failed action. Unsaved changes may be lost.
 
-The engine test in `standalone/ios/tests/trap/run.sh` injects failures at all three boundaries. After building Tour, run `standalone/ios/tests/recovery.sh "$IOS_UDID"` to test the prompt in a separate simulator app. It fails the first open, restarts, then fails a step when opening the menu. At each prompt it checks that the button receives the center hit and triggers its UIKit action. After the second restart it opens the menu again and checks the result. Test VoiceOver, malformed operations and native crashes separately.
+The engine test in `standalone/ios/tests/trap/run.sh` injects failures at all three boundaries. After building Tour, run `standalone/ios/tests/recovery.sh "$IOS_UDID"` to test the prompt in a separate simulator app. It fails the first open, restarts, then fails a step when opening the menu. At each prompt it checks that the button receives the center hit and triggers its UIKit action. After the second restart it opens the menu, injects a step failure with failed cleanup and checks that only the quit instructions appear. Test VoiceOver, malformed operations and native crashes separately.
 
 ## Adding a module
 

@@ -147,6 +147,7 @@ final class Engine {
     private var queue: [UInt32] = []
     private let out = Output()
     private var running = false
+    private(set) static var requiresRelaunch = false
     private var opened = false
     private var stopped = false
     var onStop: (() -> Void)? {
@@ -154,6 +155,10 @@ final class Engine {
     }
 
     init() {
+        guard !Self.requiresRelaunch else {
+            stopped = true
+            return
+        }
         let result = handle.withUnsafeMutableBytes { bn_open($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }
         opened = check(result)
     }
@@ -168,6 +173,13 @@ final class Engine {
         guard result == 0 else { return true }
         let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
         Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
+        if opened {
+            opened = false
+            if bn_close(handle[0], handle[1]) == 0 {
+                Self.requiresRelaunch = true
+                Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
+            }
+        }
         stop()
         return false
     }

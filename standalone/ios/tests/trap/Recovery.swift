@@ -2,6 +2,12 @@ import UIKit
 
 private var failOpen = true
 private var failStep = false
+private var failClose = false
+
+func bn_close(_ lo: UInt32, _ hi: UInt32) -> UInt32 {
+    let result = liveClose(lo, hi)
+    return failClose ? 0 : result
+}
 
 func bn_open(_ out: UnsafeMutablePointer<UInt8>, _ length: Int) -> UInt32 {
     if failOpen {
@@ -38,6 +44,13 @@ final class Recovery: UIResponder, UIWindowSceneDelegate {
             let fresh = window.rootViewController as! TourController
             precondition(fresh.renderer.tap("Explore demos"))
             await wait { self.views(fresh.view).contains { ($0 as? UILabel)?.text == "LIQUID" } }
+            failClose = true
+            failStep = true
+            precondition(fresh.renderer.tap("LIQUID"))
+            await wait {
+                self.views(fresh.view).contains { ($0 as? UILabel)?.text?.contains("app switcher") == true }
+            }
+            precondition(!views(fresh.view).contains { ($0 as? UIButton)?.configuration?.title == "Restart app" })
             try! Data("passed".utf8).write(to: URL.documentsDirectory.appending(path: "recovery"))
         }
     }

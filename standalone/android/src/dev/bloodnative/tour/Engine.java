@@ -91,6 +91,8 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private static final int MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
     private ByteBuffer input = buffer(4096);
     private ByteBuffer output = buffer(131072);
+    private static boolean relaunch;
+    static boolean requiresRelaunch() { return relaunch; }
     private final long lo, hi;
     private final Runnable onTrap;
     private boolean closed, running, scheduled, canGoBack;
@@ -100,6 +102,12 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
 
     Engine(Runnable onTrap) {
         this.onTrap = onTrap;
+        if (relaunch) {
+            lo = hi = 0;
+            closed = true;
+            onTrap.run();
+            return;
+        }
         if (open(output) == 0) {
             lo = hi = 0;
             closed = true;
@@ -113,11 +121,11 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     @Override public void close() {
-        halt();
+        halt(false);
         roots = Collections.emptyList();
     }
 
-    private void halt() {
+    private void halt(boolean trapped) {
         if (closed) return;
         closed = true;
         clock.removeFrameCallback(this);
@@ -126,7 +134,10 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         for (int token : calls) onCancel.cancel(token);
         calls.clear();
         nodes.clear();
-        if (close(lo, hi) == 0) reportTrap("close");
+        if (close(lo, hi) == 0) {
+            if (trapped) relaunch = true;
+            reportTrap("close");
+        }
     }
 
     private void reportTrap(String operation) {
@@ -135,7 +146,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
 
     private void fail(String operation) {
         reportTrap(operation);
-        halt();
+        halt(true);
         onTrap.run();
     }
 
@@ -302,7 +313,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
             }
         } catch (InvalidWire error) {
             android.util.Log.e("Plasma", "Invalid Blood output at byte " + output.position(), error);
-            halt();
+            halt(false);
             onTrap.run();
         } finally {
             running = false;

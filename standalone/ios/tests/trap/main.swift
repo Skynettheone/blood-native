@@ -54,4 +54,14 @@ autoreleasepool {
     precondition(commits == 2 && steps == 2)
 }
 precondition(closes == 1)
+exercise(18)
+for _ in 0..<30 {
+    autoreleasepool {
+        let refused = Engine()
+        var notified = false
+        refused.onStop = { notified = true }
+        refused.start(UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800)))
+        precondition(notified && steps == 2 && closes == 1)
+    }
+}
 print("Passed Plasma engine traps and malformed output")

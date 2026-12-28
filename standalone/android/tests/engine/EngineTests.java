@@ -18,9 +18,16 @@ public final class EngineTests extends Instrumentation {
         Bundle result = new Bundle();
         runOnMainSync(() -> {
             try {
-                for (int failure = 1; failure <= 21; failure++) {
+                for (int failure = 1; failure <= 22; failure++) {
                     result.putInt("case", failure);
                     check(failure);
+                }
+                for (int attempt = 0; attempt < 30; attempt++) {
+                    int[] refused = {0};
+                    Engine next = new Engine(() -> refused[0]++);
+                    next.close();
+                    require(refused[0] == 1 && stepCount() == 2 && closeCount() == 1,
+                            "Reopened after a trap with failed cleanup");
                 }
             } catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
         });
