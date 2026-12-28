@@ -313,7 +313,7 @@ v.accessibility_label("News by email")
 
 Place `v.accessibility_label` immediately after a field or switch to give it a name for screen readers.
 
-A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard.
+A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
 
 `native.Field` has more:
 

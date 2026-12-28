@@ -85,6 +85,10 @@ const KEYBOARDS: Record<string, string> = {
   'web-search': 'search',
 }
 
+export function composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
+}
+
 function correct(field: HTMLInputElement, text: string | null, start: number, end: number): void {
   const active = document.activeElement === field
   const { selectionDirection, value: { length } } = field
@@ -323,7 +327,7 @@ export class DomFabric {
         element.addEventListener('focus', () => say('topFocus', { eventCount: family.count }))
         element.addEventListener('blur', () => say('topBlur', { eventCount: family.count }))
         element.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter' || family.shown?.props.multiline) return
+          if (event.key !== 'Enter' || composing(event) || family.shown?.props.multiline) return
           event.preventDefault()
           say('topSubmitEditing', { text: element.value, eventCount: family.count })
           if (family.shown?.props.submitBehavior === 'blurAndSubmit') element.blur()

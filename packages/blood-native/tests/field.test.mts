@@ -9,7 +9,7 @@ class FakeElement {
   children: FakeElement[] = []
   firstElementChild = null
   style = {}
-  listeners = new Map<string, () => void>()
+  listeners = new Map<string, (event?: any) => void>()
   text = ''
   selectionStart = 0
   selectionEnd = 0
@@ -27,7 +27,7 @@ class FakeElement {
   insertBefore(child: FakeElement) {
     this.children = [child]
   }
-  addEventListener(type: string, run: () => void) {
+  addEventListener(type: string, run: (event?: any) => void) {
     this.listeners.set(type, run)
   }
   get value() {
@@ -148,4 +148,20 @@ test('a field without focus gets its text and is left alone', (t) => {
   input.setSelectionRange = () => assert.fail('Safari would focus the field')
   Object.defineProperty(input, 'value', { set(text: string) { this.text = text }, get() { return this.text } })
   assert.equal(answer(1, 'native', 0, 3)[0], 'native')
+})
+
+test('Enter that confirms a word does not send the field', (t) => {
+  const { root, dom, field } = preview(t)
+  const sent: string[] = []
+  dom.registerEventHandler((_, type, { text }) => void (type === 'topSubmitEditing' && sent.push(text)))
+  dom.completeRoot(1, [field])
+  const input = root.children[0]
+  let kept = 0
+  const enter = (event: object) => input.listeners.get('keydown')!({ key: 'Enter', keyCode: 13, isComposing: false, preventDefault: () => kept++, ...event })
+  input.enter('日本', 2)
+  enter({ isComposing: true })
+  enter({ keyCode: 229 })
+  assert.deepEqual([sent, kept], [[], 0])
+  enter({})
+  assert.deepEqual([sent, kept], [['日本'], 1])
 })

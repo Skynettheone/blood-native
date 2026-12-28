@@ -204,3 +204,25 @@ test('forgetting a saved name in the browser leaves adjacent keys alone', async 
   storage.getItem = () => { throw new Error('Storage unavailable') }
   assert.deepEqual(await read(), [false, 0, 'Storage unavailable'])
 })
+
+test('Escape goes back, unless it leaves a word that is not confirmed', (t) => {
+  const { browser } = open(t)
+  const keys = new EventTarget()
+  const { addEventListener, removeEventListener } = globalThis
+  t.after(() => void Object.assign(globalThis, { addEventListener, removeEventListener }))
+  Object.assign(globalThis, {
+    addEventListener: keys.addEventListener.bind(keys),
+    removeEventListener: keys.removeEventListener.bind(keys),
+  })
+  let backs = 0
+  const escape = (event: object) => keys.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', keyCode: 27, isComposing: false, ...event }))
+  const back = browser.onBack(() => void backs++)
+  escape({ isComposing: true })
+  escape({ keyCode: 229 })
+  assert.equal(backs, 0)
+  escape({})
+  assert.equal(backs, 1)
+  back.remove()
+  escape({})
+  assert.equal(backs, 1)
+})
