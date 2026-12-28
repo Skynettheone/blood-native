@@ -17,7 +17,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         if let name = ProcessInfo.processInfo.environment["TOUR_PAGE"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 if name == "menu" { _ = controller.renderer.tap("Explore demos") }
-                else if let url = URL(string: "bloodtour://\(name)") { controller.open(url) }
+                else if let url = URL(string: "bloodtour://\(name)") { controller.open(url, launch: false) }
             }
         }
     }
@@ -32,7 +32,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         guard let controller = window?.rootViewController as? TourController else { return }
-        for context in contexts { controller.open(context.url) }
+        for context in contexts { controller.open(context.url, launch: false) }
     }
 }
 
@@ -46,7 +46,7 @@ final class TourController: UIViewController {
     private let profile = ProcessInfo.processInfo.environment["PLASMA_PROFILE"] == "1" ? RenderSample() : nil
     private var visible = false
 
-    func open(_ url: URL, launch: Bool = false) {
+    func open(_ url: URL, launch: Bool) {
         loadViewIfNeeded()
         modules.open(url, launch: launch)
     }
