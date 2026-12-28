@@ -128,6 +128,7 @@ test "a reload during a jump leaves the row below the bar" {
         t.app.dispatch(.FarBelow, on_spot)
         t.feed(Wire {})
         assert sent_to(t, path) == "[0.0,249884.0,true]"
+        if early { t.bar_height("nav/page", 64.0) }
         let once = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
         if early { once.bar_height("nav/page", 116.0) }
         once.feed(Wire {})

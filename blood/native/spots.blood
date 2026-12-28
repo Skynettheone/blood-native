@@ -7,7 +7,7 @@ pub fn Runtime.spots<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<
     let out: Vec<Spot> = []
     for i in 0..r.view.scrolls.len() {
         let jump = r.view.scrolls[i].jump
-        let bar = if jump.on && !jump.returns { r.own_bar(i) } else { 0.0 }
+        let bar = if jump.on { jump.issued_bar } else { 0.0 }
         if r.view.scrolls[i].spot() is .Some(spot) { out.push(Spot { y: spot.y - bar, ..spot }) }
     }
     out
