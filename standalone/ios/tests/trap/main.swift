@@ -7,6 +7,8 @@ func exercise(_ scenario: Int32) {
     autoreleasepool {
         let engine = Engine()
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        var commits = 0
+        engine.onChange = { commits += 1 }
         var stops = 0
         engine.onStop = { stops += 1 }
         var cancelled = [Int]()
@@ -27,6 +29,7 @@ func exercise(_ scenario: Int32) {
         engine.requestFrame()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
         precondition(engine.roots.first === first)
+        precondition(commits == (scenario == 1 ? 0 : 1))
         precondition(stops == 1 && !engine.framesRunning)
         precondition(cancelled == (scenario == 1 ? [] : [7]))
         precondition(steps == (scenario == 1 ? 0 : 2))
@@ -34,5 +37,21 @@ func exercise(_ scenario: Int32) {
     precondition(closes == (scenario == 1 ? 0 : 1))
 }
 
-for scenario: Int32 in [2, 3, 1] { exercise(scenario) }
-print("Passed Plasma engine traps on open, step and output retry")
+for scenario: Int32 in 1...16 { exercise(scenario) }
+
+mode = 17
+steps = 0
+closes = 0
+autoreleasepool {
+    let engine = Engine()
+    engine.setFramesActive(false)
+    let view = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+    var commits = 0
+    engine.onChange = { commits += 1 }
+    engine.onStop = { fatalError("Valid output retry failed") }
+    engine.start(view)
+    engine.update(view, keyboard: 210)
+    precondition(commits == 2 && steps == 2)
+}
+precondition(closes == 1)
+print("Passed Plasma engine traps and malformed output")

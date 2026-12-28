@@ -6,10 +6,16 @@ Plasma is ready for development trials. Keep the Expo build available while you 
 
 - Build a signed release for each platform with an app-specific ID, version, assets, permission text and only the capabilities the app uses. New projects use a [minimal profile](../standalone/README.md#app-permissions-and-version). Projects without a profile still include Tour resources and module declarations. Verify upgrades preserve data and installing a second app cannot open the first app's files or links.
 - On a real iPhone and Android phone, deny, grant and revoke microphone, camera and location access. Interrupt recording, lock the phone and background the app. Verify that indicators turn off and drafts are handled correctly.
-- Force a Blood trap during startup, recording and playback. Verify that the recovery screen is accessible, restart works and no old callback affects the new session. Engine tests inject traps at the native boundary. Separate simulator tests exercise the restart controls. Malformed wire data still needs testing.
+- Force a Blood trap during startup, recording and playback. Verify that the recovery screen is accessible, restart works and no old callback affects the new session. Engine tests inject traps at the native boundary. Separate simulator tests exercise the restart controls. The engine suites now cover malformed messages. Check cyclic graphs and partial updates separately.
 - Kill and reopen the process with an incoming link. Check saved state, migrations, offline recovery and slow or failed requests.
 - Run primary journeys with VoiceOver, TalkBack, large text and right-to-left content. Check baselines and nested percentages against reference layouts.
 - Measure cold start, dropped frames and memory in release builds on target hardware. Repeat navigation and media use for 30 minutes. Investigate sustained memory growth and collect symbolicated crash reports before expanding the pilot.
+
+## Native message checks
+
+Both hosts cap a single Blood output batch at 64 MiB. They stop the engine on truncated operations, invalid lengths, unknown operation or value codes, missing references and inconsistent buffer retry sizes. The simulator suites include a successful buffer resize. They do not guarantee that graph references are acyclic or undo work already applied before a bad operation.
+
+Run `python3 standalone/tests/packaging.py` and the [cold launch check](../standalone/README.md#app-permissions-and-version) on disposable simulator installs. The profile fixture checks that a missing Tour video returns 404, all six disabled module groups return 403, and a saved value survives a cold launch from a link. It does not simulate a version upgrade or OS-level permission revocation.
 
 ## Known recovery issue
 

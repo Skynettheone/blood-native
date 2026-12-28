@@ -64,6 +64,10 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     float animationMs;
     int animationFlags;
 
+    private static final class InvalidWire extends RuntimeException {
+        InvalidWire(String message) { super(message); }
+    }
+
     private static final class Listener {
         final int name;
         final List<String[]> fields = new ArrayList<>();
@@ -84,6 +88,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Choreographer clock = Choreographer.getInstance();
     private static final int HEADER = 12;
+    private static final int MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
     private ByteBuffer input = buffer(4096);
     private ByteBuffer output = buffer(131072);
     private final long lo, hi;
@@ -280,17 +285,25 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                     fail("step");
                     return;
                 }
-                int size = Math.toIntExact(result & ~3L);
+                if ((result & 3) != 1 || result < 1 || result > MAX_OUTPUT_BYTES + 1L)
+                    throw new InvalidWire("Invalid step result " + result);
+                int size = (int) result - 1;
                 if (size > output.capacity()) {
                     output = buffer(size);
-                    if (rest(lo, hi, output) == 0) {
+                    long retry = rest(lo, hi, output);
+                    if (retry == 0) {
                         fail("rest");
                         return;
                     }
+                    if (retry != result) throw new InvalidWire("Output size changed during rest");
                 }
                 output.limit(size);
                 run();
             }
+        } catch (InvalidWire error) {
+            android.util.Log.e("Plasma", "Invalid Blood output at byte " + output.position(), error);
+            halt();
+            onTrap.run();
         } finally {
             running = false;
         }
@@ -342,16 +355,36 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         flush();
     }
 
+    private int word() {
+        if (output.remaining() < 4) throw new InvalidWire("Truncated operation");
+        return output.getInt();
+    }
+
+    private float number() { return Float.intBitsToFloat(word()); }
+
+    private int count() {
+        int count = word();
+        if (count < 0 || count > output.remaining() / 4)
+            throw new InvalidWire("Invalid count " + count);
+        return count;
+    }
+
     private String string() {
-        int length = output.getInt();
-        if (length < 0 || length > output.remaining()) throw new IllegalStateException("Invalid Blood string");
+        int length = word();
+        if (length < 0 || length > output.remaining()) throw new InvalidWire("Invalid Blood string");
         byte[] bytes = new byte[length];
         output.get(bytes);
         output.position((output.position() + 3) & ~3);
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    private String name() { return names.get(output.getInt()); }
+    private String name() { return name(word()); }
+
+    private String name(int id) {
+        String value = names.get(id);
+        if (value == null) throw new InvalidWire("Unknown Blood name " + id);
+        return value;
+    }
 
     private Object json() {
         String text = string();
@@ -367,39 +400,39 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private Object value(int type) {
         switch (type) {
             case 0: return null;
-            case 1: return output.getFloat();
+            case 1: return number();
             case 2: return true;
             case 3: return false;
             case 4: case 14: case 20: case 21: return string();
-            case 5: case 18: return output.getInt();
+            case 5: case 18: return word();
             case 6: return json();
             case 7: return name();
-            case 8: return output.getFloat() + "%";
+            case 8: return number() + "%";
             case 9: return "auto";
-            case 10: return new float[]{output.getFloat(), output.getFloat(), output.getFloat(), output.getFloat()};
+            case 10: return new float[]{number(), number(), number(), number()};
             case 11: {
                 Map<String, Object> shadow = new HashMap<>();
-                shadow.put("offsetY", output.getFloat());
-                shadow.put("blurRadius", output.getFloat());
-                shadow.put("color", output.getInt());
+                shadow.put("offsetY", number());
+                shadow.put("blurRadius", number());
+                shadow.put("color", word());
                 return shadow;
             }
             case 12: {
                 Map<String, Object> gradient = new HashMap<>();
-                gradient.put("from", output.getInt());
-                gradient.put("to", output.getInt());
-                gradient.put("angle", output.getFloat());
+                gradient.put("from", word());
+                gradient.put("to", word());
+                gradient.put("angle", number());
                 return gradient;
             }
             case 13: {
                 List<String> keys = new ArrayList<>();
-                for (int i = output.getInt(); i > 0; i--) keys.add(name());
+                for (int i = count(); i > 0; i--) keys.add(name());
                 return keys;
             }
-            case 15: return Collections.singletonList(output.getInt());
+            case 15: return Collections.singletonList(word());
             case 16: return 0;
             case 17: return "currentColor";
-            default: throw new IllegalStateException("Unknown Blood value " + type);
+            default: throw new InvalidWire("Unknown Blood value " + type);
         }
     }
 
@@ -408,10 +441,10 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
 
     private boolean props(Node node) {
         boolean paint = true;
-        for (int i = output.getInt(); i > 0; i--) {
-            int head = output.getInt();
+        for (int i = count(); i > 0; i--) {
+            int head = word();
             int id = head & 65535;
-            String key = names.get(id);
+            String key = name(id);
             Object item = value(head >>> 16);
             if (!key.equals("backgroundColor") && !key.equals("opacity") && !key.equals("transform")) paint = false;
             if (item == null || item == JSONObject.NULL) node.props.remove(key);
@@ -426,14 +459,14 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     private Node readNode() {
-        int id = output.getInt();
+        int id = word();
         Node node = nodes.get(id);
-        if (node == null) throw new IllegalStateException("Unknown Blood node " + id);
+        if (node == null) throw new InvalidWire("Unknown Blood node " + id);
         return node;
     }
 
     private boolean children(Node node) {
-        int count = output.getInt();
+        int count = count();
         boolean changed = count != node.children.size();
         for (int i = 0; i < count; i++) {
             Node next = readNode();
@@ -448,16 +481,16 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         List<Node> paint = new ArrayList<>();
         Set<Node> dirty = new HashSet<>();
         while (output.hasRemaining()) {
-            int op = output.getInt() & 255;
+            int op = word() & 255;
             switch (op) {
                 case 1: {
-                    int id = output.getInt();
+                    int id = word();
                     for (String name : string().split("\n", -1)) names.put(id++, name);
                     break;
                 }
                 case 2: case 19: {
                     paint = null;
-                    Node node = new Node(output.getInt(), name(), op == 19);
+                    Node node = new Node(word(), name(), op == 19);
                     dirty.add(node);
                     props(node);
                     children(node);
@@ -486,45 +519,47 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                     animationMs = 0;
                     animationFlags = 0;
                     break;
-                case 7: nodes.remove(output.getInt()); break;
+                case 7: nodes.remove(word()); break;
                 case 8: {
-                    int name = output.getInt();
-                    listeners.put(names.get(name), new Listener(name, string()));
+                    int id = word();
+                    listeners.put(name(id), new Listener(id, string()));
                     break;
                 }
                 case 9: case 20: {
-                    int id = output.getInt();
+                    int id = word();
                     String method = op == 9 ? name() : string();
                     onCommand.command(id, method, arguments());
                     break;
                 }
-                case 10: schedule(output.getInt(), output.getFloat()); break;
-                case 11: clearTimer(output.getInt()); break;
+                case 10: schedule(word(), number()); break;
+                case 11: clearTimer(word()); break;
                 case 12: frame(); break;
                 case 13:
-                    animationMs = output.getFloat();
-                    animationFlags = output.getInt();
+                    animationMs = number();
+                    animationFlags = word();
                     break;
                 case 14: case 23: {
-                    int token = output.getInt();
+                    int token = word();
+                    String module = string(), method = string();
+                    JSONArray args = arguments();
                     if (token != 0) calls.add(token);
-                    onCall.call(token, string(), string(), arguments());
+                    onCall.call(token, module, method, args);
                     break;
                 }
                 case 15: {
-                    int token = output.getInt();
+                    int token = word();
                     calls.remove(token);
                     onCancel.cancel(token);
                     break;
                 }
                 case 16: {
-                    int id = output.getInt();
+                    int id = word();
                     RectF bounds = onMeasure.measure(id);
                     if (bounds != null) write(6, id, bits(bounds.left), bits(bounds.top), bits(bounds.width()), bits(bounds.height()));
                     break;
                 }
-                case 17: canGoBack = output.getInt() != 0; break;
-                default: throw new IllegalStateException("Unknown Blood operation " + op);
+                case 17: canGoBack = word() != 0; break;
+                default: throw new InvalidWire("Unknown Blood operation " + op);
             }
         }
     }
