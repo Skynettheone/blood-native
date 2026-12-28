@@ -65,6 +65,12 @@ final class CameraView extends TextureView implements TextureView.SurfaceTexture
         }
     }
 
+    void close() {
+        setSurfaceTextureListener(null);
+        scanning = false;
+        stop();
+    }
+
     private void stop() {
         generation++;
         if (device != null) device.close();

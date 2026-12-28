@@ -23,6 +23,12 @@ Blood owns state, messages, drawing, reconciliation, springs and the Liquid wave
 
 The target uses a separate bundle identifier and the bloodtour URL scheme. The Expo project's dependencies and launch commands stay unchanged. Build outputs live under .build/standalone, outside the Tour source tree.
 
+## Runtime traps
+
+If Blood reports a trap while opening the app, stepping or fetching a larger result, Plasma stops sending events and cancels outstanding tasks. The last committed screen stays behind a restart prompt. Restarting opens a new app state and does not retry the failed action. Unsaved changes may be lost.
+
+The engine test in `standalone/ios/tests/trap/run.sh` injects failures at all three boundaries. After building Tour, run `standalone/ios/tests/recovery.sh "$IOS_UDID"` to test the prompt in a separate simulator app. It fails the first open, restarts, then fails a step when opening the menu. At each prompt it checks that the button receives the center hit and triggers its UIKit action. After the second restart it opens the menu again and checks the result. Test VoiceOver, malformed operations and native crashes separately.
+
 ## Adding a module
 
 Register a method in a Swift extension of Modules, then install it alongside installServices in App.swift. The Blood side calls the method using the existing view call API.

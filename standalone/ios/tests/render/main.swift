@@ -180,10 +180,21 @@ if !UIAccessibility.isVoiceOverRunning { checkLabelReuse() }
 checkCoverOverlay()
 tap("Explore demos")
 let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES", "BENCHMARKS", "GALLERY", "PLAYGROUND", "REPRO"]
+func menuCovered() -> Bool {
+    var current = descendants(root).first { ($0 as? UILabel)?.text == "LIQUID" }
+    precondition(current != nil)
+    while let view = current {
+        if view.accessibilityElementsHidden { return true }
+        current = view.superview
+    }
+    return false
+}
+
 for title in pages {
     precondition(button("Back") == nil)
     tap(title)
     precondition(button("Back") != nil, "Could not open \(title)")
+    if title == "VIDEO" { precondition(menuCovered(), "Covered menu still accessible") }
     switch title {
     case "LIQUID": precondition(descendants(root).contains { $0 is LiquidView })
     case "BENCHMARKS":
@@ -309,10 +320,17 @@ for title in pages {
     case "FEED": precondition(has("1"))
     case "STYLE": tap("Next")
     case "PLACES": precondition(has("Drag the map. Tap a drop."))
-    case "VIDEO": precondition(descendants(root).contains { $0 is FilmView })
+    case "VIDEO":
+        guard let film = descendants(root).first(where: { $0 is FilmView }) else { fatalError("Missing player") }
+        precondition(film.bounds.width > 0 && film.bounds.height > 0)
+        precondition(abs(film.bounds.width - film.bounds.height * 16 / 9) < 2, "Expected a visible 16:9 player")
+        let surface = film.layer as! AVPlayerLayer
+        renderer.stopMedia()
+        precondition(surface.player == nil)
     default: break
     }
     dismiss("Back")
+    if title == "VIDEO" { precondition(!menuCovered()) }
     precondition(button("Back") == nil, "Could not close \(title)")
     print("Passed \(title)")
 }

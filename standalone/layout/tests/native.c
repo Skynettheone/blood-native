@@ -118,7 +118,60 @@ static void percentages(void) {
     BNNodeFreeRecursive(root);
 }
 
+static void stretched_ratio(void) {
+    BNNodeRef stage=BNNodeNew(), video=BNNodeNew();
+    BNNodeInsertChild(stage,video,0);
+    BNNodeStyleSetJustifyContent(stage,BNJustifyCenter);
+    BNNodeStyleSetPadding(stage,BNEdgeAll,10);
+    BNNodeStyleSetMargin(video,BNEdgeHorizontal,5);
+    BNNodeStyleSetAspectRatio(video,16.f/9.f);
+    assert(BNNodeCalculateLayout(stage,350,400,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(video)==320 && BNNodeLayoutGetHeight(video)==180);
+    assert(BNNodeLayoutGetLeft(video)==15 && BNNodeLayoutGetTop(video)==110);
+    BNNodeStyleSetAlignSelf(video,BNAlignCenter);
+    assert(BNNodeCalculateLayout(stage,350,400,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(video)==0 && BNNodeLayoutGetHeight(video)==0);
+    BNNodeStyleSetAlignSelf(video,BNAlignStretch);
+    BNNodeStyleSetFlexDirection(stage,BNFlexDirectionRow);
+    BNNodeStyleSetMargin(video,BNEdgeVertical,5);
+    assert(BNNodeCalculateLayout(stage,420,210,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(video)==320 && BNNodeLayoutGetHeight(video)==180);
+    assert(BNNodeLayoutGetLeft(video)==50 && BNNodeLayoutGetTop(video)==15);
+    BNNodeStyleSetWidth(video,160);
+    assert(BNNodeCalculateLayout(stage,420,210,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(video)==160 && BNNodeLayoutGetHeight(video)==90);
+    BNNodeFreeRecursive(stage);
+
+    BNNodeRef page=BNNodeNew(), card=BNNodeNew(), poster=BNNodeNew(), next=BNNodeNew();
+    BNNodeInsertChild(page,card,0);
+    BNNodeInsertChild(page,next,1);
+    BNNodeInsertChild(card,poster,0);
+    BNNodeStyleSetPadding(card,BNEdgeAll,10);
+    BNNodeStyleSetAspectRatio(poster,2);
+    assert(BNNodeCalculateLayout(page,340,600,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==180 && BNNodeLayoutGetTop(next)==180);
+    BNNodeStyleSetDisplay(poster,BNDisplayNone);
+    assert(BNNodeCalculateLayout(page,340,600,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==20 && BNNodeLayoutGetTop(next)==20);
+    BNNodeStyleSetDisplay(poster,BNDisplayFlex);
+    assert(BNNodeCalculateLayout(page,260,600,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==140 && BNNodeLayoutGetTop(next)==140);
+    BNNodeStyleSetFlexDirection(card,BNFlexDirectionRow);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==20 && BNNodeLayoutGetWidth(poster)==0);
+    BNNodeRef caption=BNNodeNew();
+    BNNodeInsertChild(card,caption,1);
+    BNNodeStyleSetHeight(caption,40);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==60 && BNNodeLayoutGetWidth(poster)==80);
+    BNNodeStyleSetDisplay(caption,BNDisplayNone);
+    assert(BNNodeCalculateLayout(page,360,640,BNDirectionLTR));
+    assert(BNNodeLayoutGetHeight(card)==20 && BNNodeLayoutGetWidth(poster)==0);
+    BNNodeFreeRecursive(page);
+}
+
 int main(void) {
+    stretched_ratio();
     absolute_ratio();
     cross_constraints();
     auto_margin();
@@ -172,5 +225,5 @@ int main(void) {
     BNNodeCalculateLayout(root,125,300,BNDirectionLTR);
     assert(BNNodeLayoutGetTop(second)==5 && BNNodeLayoutGetHeight(c)==40);
     BNNodeFreeRecursive(root);
-    puts("Passed BFS, padding precedence, margins, percentages, flex, natural measure, remeasure, hidden descendants and restoration");
+    puts("Passed BFS, stretched media, padding precedence, margins, percentages, flex, natural measure, remeasure, hidden descendants and restoration");
 }

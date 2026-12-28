@@ -43,6 +43,17 @@ final class Renderer {
         engine.onCommand = this::command;
     }
 
+    void stopMedia() {
+        for (View view : views.values()) {
+            if (view instanceof CameraView) ((CameraView) view).close();
+            if (view instanceof Film) {
+                Film film = (Film) view;
+                film.setSurfaceTextureListener(null);
+                film.release();
+            }
+        }
+    }
+
     boolean back() { return engine.back(); }
     private int px(float dp) { return Math.round(dp * density); }
     private static int num(Node n, String k, int fallback) {
@@ -366,6 +377,12 @@ final class Renderer {
         Node visibleHeader = null;
         int next = 0;
         boolean reorder = false;
+        Node foreground = null;
+        if ("RNSScreenStack".equals(n.kind)) {
+            for (Node screen : n.children) {
+                if ("RNSScreen".equals(screen.kind) && dp(screen,"sheetLargestUndimmedDetent",-1) < 0) foreground = screen;
+            }
+        }
         for (Node child : n.children) {
             if (child.kind.equals("RNSScreenStackHeaderConfig")) {
                 if (sheet || !Boolean.TRUE.equals(child.props.get("hidden"))) visibleHeader = child;
@@ -375,6 +392,11 @@ final class Renderer {
             if (tab && !str(child,"screenKey").equals(selected)) continue;
             long sub = build(child,container,next++);
             View part = views.get(child.id);
+            if ("RNSScreen".equals(child.kind)) {
+                if (child == foreground) foreground = null;
+                part.setImportantForAccessibility(foreground == null ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO :
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            }
             if (container.getChildAt(next - 1) != part) reorder = true;
             if (reorder) part.bringToFront();
             BloodLayout.add(box,sub);
@@ -587,14 +609,14 @@ final class Renderer {
                     if (player != p) return true;
                     prepared = false;
                     android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
-                    post(() -> send(node,"topMissing"));
+                    post(() -> send(node,"topMissing","retry",true));
                     return true;
                 });
                 player.prepareAsync();
             } catch (Exception err) {
                 android.util.Log.w("BloodTour","Could not play video",err);
                 release();
-                post(() -> send(node,"topMissing"));
+                post(() -> send(node,"topMissing","retry",true));
             }
         }
 

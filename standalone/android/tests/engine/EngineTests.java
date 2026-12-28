@@ -1,0 +1,68 @@
+package dev.bloodnative.tour;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.os.Bundle;
+import android.view.View;
+
+public final class EngineTests extends Instrumentation {
+    static { System.loadLibrary("bloodnative"); }
+    private static native void reset(int failure);
+    private static native int stepCount();
+    private static native int closeCount();
+
+    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        runOnMainSync(() -> {
+            try {
+                for (int failure : new int[]{2, 3, 1, 4}) check(failure);
+            } catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
+        });
+        finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void require(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private void check(int failure) {
+        reset(failure);
+        int[] failures = {0};
+        Engine engine = new Engine(() -> failures[0]++);
+        int[] commits = {0}, cancellations = {0};
+        engine.onCall = (token, module, method, args) -> {};
+        engine.onCancel = token -> {
+            require(token == 7, "Wrong token");
+            cancellations[0]++;
+        };
+        engine.onChange = () -> commits[0]++;
+        View root = new View(getTargetContext());
+        root.layout(0,0,400,800);
+        engine.update(root);
+        if (failure == 1) {
+            require(!engine.active(0) && stepCount() == 0, "Used a failed handle");
+            engine.close();
+            require(failures[0] == 1, "Missing startup failure");
+            require(closeCount() == 0, "Closed an invalid handle");
+            return;
+        }
+        require(engine.active(7) && commits[0] == 1, "Expected live engine");
+        if (failure == 4) engine.close();
+        else {
+            Engine.Node before = engine.roots.get(0);
+            engine.back();
+            require(!engine.active(0) && !engine.active(7), "Trap kept tasks alive");
+            require(engine.roots.size() == 1 && engine.roots.get(0) == before, "Lost the last screen");
+            root.layout(0,0,800,400);
+            engine.update(root);
+            engine.reply(7, true, 200, "late");
+            require(!engine.back() && stepCount() == 2 && commits[0] == 1, "Reentered after trap");
+        }
+        engine.close();
+        engine.close();
+        require(failures[0] == (failure == 4 ? 0 : 1), "Unexpected failure callbacks");
+        require(closeCount() == 1 && cancellations[0] == 1, "Expected single teardown");
+    }
+}

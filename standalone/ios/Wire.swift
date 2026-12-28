@@ -1,4 +1,5 @@
 import UIKit
+import OSLog
 
 final class Node {
     let id: Int
@@ -130,23 +131,39 @@ final class Engine {
     private var queue: [UInt32] = []
     private let out = Output()
     private var running = false
+    private var opened = false
+    private var stopped = false
+    var onStop: (() -> Void)? {
+        didSet { if stopped { onStop?() } }
+    }
 
     init() {
         let result = handle.withUnsafeMutableBytes { bn_open($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }
-        check(result)
+        opened = check(result)
     }
 
     deinit {
         frame?.invalidate()
         for timer in timers.values { timer.cancel() }
-        _ = bn_close(handle[0], handle[1])
+        if opened { _ = bn_close(handle[0], handle[1]) }
     }
 
-    private func check(_ result: UInt32) {
-        if result == 0 {
-            let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
-            fatalError("Blood trapped: \(reason)")
-        }
+    private func check(_ result: UInt32) -> Bool {
+        guard result == 0 else { return true }
+        let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
+        Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
+        stopped = true
+        queue.removeAll()
+        frameRequested = false
+        frame?.invalidate()
+        frame = nil
+        for timer in timers.values { timer.cancel() }
+        timers.removeAll()
+        let active = calls
+        calls.removeAll()
+        for token in active { onCancel(token) }
+        onStop?()
+        return false
     }
 
     func start(_ view: UIView) {
@@ -225,6 +242,7 @@ final class Engine {
     }
 
     private func send(_ event: [UInt32]) {
+        guard !stopped else { return }
         queue += event
         guard !running else { return }
         running = true
@@ -241,13 +259,13 @@ final class Engine {
                             dest.baseAddress!.assumingMemoryBound(to: UInt8.self), dest.count)
                 }
             }
-            check(result)
+            guard check(result) else { return }
             if result / 4 > out.buffer.count {
                 out.buffer = [UInt32](repeating: 0, count: Int(result) / 2)
                 result = out.buffer.withUnsafeMutableBytes {
                     bn_rest(lo, hi, $0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count)
                 }
-                check(result)
+                guard check(result) else { return }
             }
             out.at = 0
             out.end = Int(result / 4)
@@ -289,6 +307,7 @@ final class Engine {
     }
 
     func requestFrame() {
+        guard !stopped else { return }
         frameRequested = true
         guard framesActive else { return }
         if frame == nil {

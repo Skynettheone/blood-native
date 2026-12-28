@@ -312,6 +312,14 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         engine.step(event, id, ["changedTouches": [point], "touches": touching ? [point] : []])
     }
 
+    func stopMedia() {
+        for view in views.values {
+            (view as? FilmView)?.clearPlayer()
+            (view as? CameraView)?.removeFromSuperview()
+            (view as? LiquidView)?.isHidden = true
+        }
+    }
+
     func tap(_ title: String) -> Bool {
         guard let pair = views.first(where: { ($0.value as? UILabel)?.text == title }) else { return false }
         let point = pair.value.convert(CGPoint(x: pair.value.bounds.midX, y: pair.value.bounds.midY), to: root)
@@ -509,10 +517,16 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         let selected = (node.props["navStateRequest"] as? Props)?.string("selectedScreenKey")
         var parts: [UIView] = []
         var index = 0
-        for child in node.children {
+        let foreground = node.kind == "RNSScreenStack" ? node.children.lastIndex {
+            $0.kind == "RNSScreen" && $0.props.number("sheetLargestUndimmedDetent", -1) < 0
+        } : nil
+        for (position, child) in node.children.enumerated() {
             if child.kind == "RNSScreenStackHeaderConfig" { continue }
             if child.kind == "RNSTabsScreenIOS" && child.props.string("screenKey") != selected { continue }
             let item = build(child, in: view)
+            if child.kind == "RNSScreen" {
+                views[child.id]?.accessibilityElementsHidden = position < (foreground ?? 0)
+            }
             BNNodeInsertChild(y, item, index)
             index += 1
             if child.kind == "RNSTabsScreenIOS" {

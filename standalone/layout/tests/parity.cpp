@@ -21,6 +21,7 @@ struct Style {
     float width, height;
     float grow = 0, shrink = 0, padding = 0, gap = 0;
     int direction = 0, justification = 0, alignment = 0, wrap = 0;
+    float ratio = 0;
 };
 
 static bool checkTree(YGConfigRef config, const char *name, std::span<const Style> styles,
@@ -40,6 +41,7 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
             if (s.height >= 0) BNNodeStyleSetHeight(native, s.height);
             else if (s.height <= -2) BNNodeStyleSetHeightPercent(native, -s.height - 2);
         }
+        if (s.ratio > 0) BNNodeStyleSetAspectRatio(native, s.ratio);
         BNNodeStyleSetFlexGrow(native, s.grow);
         BNNodeStyleSetFlexShrink(native, s.shrink);
         BNNodeStyleSetPadding(native, BNEdgeAll, s.padding);
@@ -57,6 +59,7 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
             if (s.height >= 0) YGNodeStyleSetHeight(node, s.height);
             else if (s.height <= -2) YGNodeStyleSetHeightPercent(node, -s.height - 2);
         }
+        if (s.ratio > 0) YGNodeStyleSetAspectRatio(node, s.ratio);
         YGNodeStyleSetFlexGrow(node, s.grow);
         YGNodeStyleSetFlexShrink(node, s.shrink);
         YGNodeStyleSetPadding(node, YGEdgeAll, s.padding);
@@ -139,6 +142,20 @@ static int compareTrees(YGConfigRef config) {
         {0, 0, -1, 32},
         {0, 0, -27, -1}, {0, 0, 12, 24, 1},
     };
+    const Style video[] = {
+        {1, 1, -1, -1, 0, 0, 12, 0, 0, 1, 3},
+        {.first = 0, .count = 0, .width = -1, .height = -1, .ratio = 16.f / 9.f},
+    };
+    const Style portrait[] = {
+        {1, 1, -1, -1, 0, 0, 12, 0, 2, 1, 3},
+        {.first = 0, .count = 0, .width = -1, .height = -1, .ratio = 9.f / 16.f},
+    };
+    const Style mediaRow[] = {
+        {1, 1, -1, -1, 0, 0, 0, 0, 0, 0, 3},
+        {2, 2, -1, -1, 0, 0, 10, 0, 2, 0, 3},
+        {.first = 0, .count = 0, .width = -1, .height = -1, .ratio = 2},
+        {0, 0, 20, 40},
+    };
     const Style tiles[] = {
         {1, 1, -1, -1, 0, 0, 8, 0, 0, 1, 1},
         {2, 4, -102, -77, 0, 0, 12, 8, 2, 4, 1, 1},
@@ -150,7 +167,10 @@ static int compareTrees(YGConfigRef config) {
             failures += !checkTree(config, "page", page, width, height);
             failures += !checkTree(config, "split", split, width, height);
             failures += !checkTree(config, "tiles", tiles, width, height);
-            total += 3;
+            failures += !checkTree(config, "video", video, width, height);
+            failures += !checkTree(config, "portrait", portrait, width, height);
+            failures += !checkTree(config, "media row", mediaRow, width, height);
+            total += 6;
         }
     std::printf("Blood vs Yoga on nested trees: %d/%d matched\n", total - failures, total);
     return failures;

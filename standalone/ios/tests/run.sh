@@ -23,5 +23,7 @@ if grep -q '_YGNode' <<<"$symbols"; then
   echo "Unexpected Yoga symbols in Tour" >&2
   exit 1
 fi
+standalone/ios/tests/trap/run.sh "$device"
 standalone/ios/tests/modules.sh "$device"
 standalone/ios/tests/render/run.sh "$device"
+standalone/ios/tests/recovery.sh "$device"
