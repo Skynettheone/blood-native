@@ -1,0 +1,118 @@
+namespace app
+
+priv const TASKS: [str; 4] = ["Search", "Select", "Append", "Animate"]
+priv const DETAILS: [str; 4] = ["Search 50,000 names per edit", "Select one of 10,000 rows", "Append 1,000 to 10,000 rows", "Animate 3,480 views"]
+priv const HOSTS: [str; 3] = ["React Native", "Blood Native + Expo", "Plasma"]
+
+pub fn benchmarks(s: State, mut v: native.View<Msg>, look: Look) {
+    let task = s.workload
+    let values = [[95.27f32, 5.90, 4.10], [15.85, 1.51, 0.43], [10.35, 1.80, 3.20], [26.02, 56.55, 58.95]]
+    let rounds = [
+        ["94.29   95.27   95.68", "5.90   6.69   5.88", "4.12   3.98   4.10"],
+        ["14.24   15.85   16.60", "1.51   1.34   1.51", "0.43   0.61   0.39"],
+        ["10.72   8.52   10.35", "1.80   1.89   1.70", "3.28   1.19   3.20"],
+        ["26.02   26.05   25.77", "55.86   56.55   57.83", "58.95   58.96   56.65"]
+    ]
+    let maximum = values[task][0].max(values[task][1]).max(values[task][2])
+    let width = v.env.width - 48.0
+    let unit = if task == 3 { "fps" } else { "ms" }
+    let small = native.Style { font_size: 14.0, line_height: 21.0, color: look.soft }
+    v.scroll("page", native.Style { padding_bottom: v.env.bottom + 24.0, ..PAGE }) { v =>
+        if s.measure.local {
+            local_grid(s.measure, mut v, look, width, small)
+            return
+        }
+        v.text("label", "RECORDED  /  iPHONE 18 PRO SIMULATOR", native.Style { font: .Mono, font_size: 12.0, color: look.blood })
+        v.text("heading", "BENCHMARKS", native.Style { font: look.anton, font_size: width.min(420.0) * 0.15, line_height: 82.0, color: look.ink })
+        action(mut v, look, "local", "Run locally", .Measure(.Show), native.Style { margin_bottom: 16.0, ..look.button() })
+        v.row("options", native.Style { gap: 4.0, margin_bottom: 22.0 }) { v =>
+            for i in 0..4 {
+                action(mut v, look, "$i", TASKS[i], .Workload(i), native.Style { flex: 1.0, radius: 8.0, padding_y: 15.0, font_size: 14.0, color: look.ink, background: if i == task { look.deep } else { look.line } })
+            }
+        }
+        v.text("result$task", DETAILS[task], native.Style { font_size: 20.0, weight: .Bold, color: look.ink })
+        v.text("caption", if task == 3 { "Median of three rounds. Higher is better." } else { "Median of three rounds. Lower is better." }, small)
+        for i in 0..3 {
+            let value = values[task][i]
+            v.row("run$i", native.Style { justify: .Between, margin_top: 25.0 }) { v =>
+                v.text("name", HOSTS[i], native.Style { font_size: 16.0, weight: .Semibold, color: look.ink })
+                v.text("median", "$value $unit", native.Style { font_size: 16.0, font: .Mono, color: look.ink })
+            }
+            let ratio = v.spring("ratio$i", value / maximum, native.SMOOTH)
+            v.col("track$i", native.Style { background: look.line, radius: 5.0, margin_y: 9.0 }) { v =>
+                v.space("bar", native.Style { height: 10.0, width: (width * ratio).max(1.0).min(width), radius: 5.0, background: if i == 2 { look.blood } else { look.ink } })
+            }
+            v.text("raw$i", rounds[task][i], native.Style { font: .Mono, ..small })
+        }
+        v.text("notes", "Launch runs on an M4 Mac, iOS 27.2. Plasma ran separately. React Native used memoized FlatList rows. Each chart scales to its largest median.", native.Style { margin_top: 26.0, ..small })
+    }
+}
+
+@derive(Eq, std.Json)
+pub struct GridRun {
+    local: bool = false
+    running: bool = false
+    side: u64 = 10
+    updates: u64 = 0
+    start: i64 = 0
+    elapsed: i64 = 0
+}
+
+@derive(Copy, Eq)
+pub enum GridAction { Show, Hide, Run(bool), Tick, Stop }
+
+pub fn GridRun.step(mut r: GridRun, action: GridAction, now: i64) {
+    match action {
+        .Show => { r = GridRun { local: true } }
+        .Hide => { r = GridRun {} }
+        .Stop => { r = GridRun { local: true, side: r.side } }
+        .Run(large) => {
+            if r.local && !r.running { r = GridRun { local: true, running: true, side: if large { 20 } else { 10 } } }
+        }
+        .Tick => {
+            if !r.running { return }
+            if r.updates == 0 { r.start = now }
+            if r.updates == 32 {
+                r.running = false
+                r.elapsed = now - r.start
+            } else { r.updates += 1 }
+        }
+    }
+}
+
+priv fn local_grid(r: GridRun, mut v: native.View<Msg>, look: Look, width: f32, small: native.Style) {
+    let size = width.min(300.0)
+    let cell = size / r.side.to_f32()
+    let side = r.side
+    v.text("device", "LIVE  /  THIS DEVICE", native.Style { font: .Mono, font_size: 12.0, color: look.blood })
+    v.text("heading", "REPAINT", native.Style { font: look.anton, font_size: 48.0, line_height: 66.0, color: look.ink })
+    v.text("description", "Pick a grid to recolor every cell 32 times.", small)
+    v.col("grid", native.Style { margin_y: 16.0, align: .Center }) { v =>
+        for y in 0..side {
+            v.row("$y", native.Style { height: cell }) { v =>
+                for x in 0..side {
+                    let phase = ((x + y + r.updates) % 32).to_f32()
+                    let light = phase.min(32.0 - phase) / 16.0
+                    let color = if light < 0.75 { look.line.mix(look.blood, light / 0.75) } else { look.blood.mix(look.ink, (light - 0.75) * 4.0) }
+                    v.space("$x", native.Style { width: cell, height: cell, radius: cell * 0.32, background: color })
+                }
+            }
+        }
+    }
+    if r.running {
+        v.after("sample${r.updates}", 1.0, .Measure(.Tick))
+        action(mut v, look, "stop", "Stop", .Measure(.Stop), look.button())
+    } else {
+        if r.updates == 32 {
+            v.text("duration", if r.elapsed > 0 { "${r.elapsed} ms total" } else { "Clock changed. Run again." }, native.Style { font_size: 22.0, weight: .Bold, color: look.ink })
+            v.text("count", "${side * side} cells × 32 updates", native.Style { margin_bottom: 12.0, ..small })
+        }
+        let key = native.Style { flex: 1.0, ..look.button() }
+        v.row("sizes", native.Style { gap: 8.0 }) { v =>
+            action(mut v, look, "small", "100 cells", .Measure(.Run(false)), key)
+            action(mut v, look, "large", "400 cells", .Measure(.Run(true)), key)
+        }
+    }
+    v.text("timing", "Wall time after setup includes 1 ms timers and host scheduling. Updates may share a display frame. This measures a different task from the recorded runs.", native.Style { margin_y: 14.0, ..small })
+    action(mut v, look, "recorded", "Recorded results", .Measure(.Hide), native.Style { background: look.line, ..look.button() })
+}

@@ -1,0 +1,31 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { count: u64 = 0, waiting: bool = false }
+
+@derive(Eq)
+pub enum Msg { More, Ask, Trap }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .More => { s.count += 1 }
+        .Ask => {
+            s.waiting = true
+            cmds.ask("Pending alert", "Waiting for a timer", [native.Choice<Msg> { label: "OK", msg: .More }])
+        }
+        .Trap => {
+            let values: Vec<u64> = []
+            s.count = values[s.count]
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.on_link { move url => .Trap }
+    if s.waiting { v.after("trap", 500.0, .Trap) }
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 32.0 }) { v =>
+        v.text("count", "Count ${s.count}", native.Style { font_size: 28.0 })
+        v.button("more", "More", .More, native.Style { padding: 20.0 })
+        v.button("ask", "Ask", .Ask, native.Style { padding: 20.0 })
+    }
+}

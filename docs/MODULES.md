@@ -49,6 +49,10 @@ npx expo start
 
 Open the project in Expo Go, or use a development build with `expo-battery` installed. A device that reports a negative battery level shows **Unknown**. If a module isn't included in Expo Go, make a development build with the module installed.
 
+## Calendar events
+
+[`examples/calendar`](../examples/calendar) lists the events of one day with `expo-calendar`. The package is optional: add it only to an app that shows a calendar, because it declares calendar permissions. It has no `blood-native add` recipe, since the example needs a little JavaScript of its own for the day's first and last moment.
+
 ## Write a contract
 
 [The sample](../packages/blood-native/tools/recipes/battery.json) uses the native module name from [ExpoBattery](https://github.com/expo/expo/blob/main/packages/expo-battery/src/ExpoBattery.ts) and the event name from [Expo’s battery library](https://github.com/expo/expo/blob/main/packages/expo-battery/src/Battery.ts). Check these names against your installed version. The `module` command reads JSON locally. It does not inspect installed packages or add native permissions.

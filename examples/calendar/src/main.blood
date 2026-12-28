@@ -1,0 +1,170 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Entry {
+    pub title: str = ""
+    pub when: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct Day {
+    pub label: str = ""
+    pub events: Vec<Entry> = []
+}
+
+@derive(Copy, Eq)
+pub enum Access { Asking, Granted, Denied }
+
+pub struct State {
+    access: Access = .Asking
+    shift: i64 = 0
+    day: Day = Day {}
+    loaded: bool = false
+    problem: str = ""
+}
+
+@derive(Eq)
+pub enum Msg {
+    Asked(bool, str)
+    Read(bool, str)
+    Step(i64)
+    Retry
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Asked(ok, body) => {
+            if !ok {
+                s.problem = move body
+            } else {
+                s.access = if body == "true" { .Granted } else { .Denied }
+            }
+        }
+        .Read(ok, body) => {
+            if !ok {
+                s.problem = move body
+                return
+            }
+            s.loaded = true
+            s.day = std.json.decode<Day>(body) catch { _ => Day {} }
+            if s.day.label.is_empty() { s.problem = "The events could not be read" }
+        }
+        .Step(by) => {
+            s.shift += by
+            s.day = Day {}
+            s.loaded = false
+            s.problem = ""
+        }
+        .Retry => {
+            if s.access == .Denied { s.access = .Asking }
+            s.problem = ""
+        }
+    }
+}
+
+priv fn ask(s: State, mut v: native.View<Msg>) {
+    if !s.problem.is_empty() { return }
+    if s.access == .Asking {
+        v.call("access", "calendar", "access", "[]") { move reply => .Asked(reply.ok, reply.body.clone()) }
+    }
+    if s.access == .Granted {
+        v.call("day${s.shift}", "calendar", "day", "[${s.shift}]") { move reply => .Read(reply.ok, reply.body.clone()) }
+    }
+}
+
+const BLOOD: native.Color = native.rgb(0xC4122F)
+const PAGE: native.Style = native.Style { padding: 20.0, gap: 12.0 }
+const BUTTON: native.Style = native.Style { flex: 1.0, padding_y: 14.0, radius: 14.0, background: BLOOD, color: native.WHITE, font_size: 17.0, weight: .Semibold, press_scale: 0.97 }
+const RETRY: native.Style = native.Style { padding_y: 14.0, radius: 14.0, background: BLOOD, color: native.WHITE, font_size: 17.0, weight: .Semibold, press_scale: 0.97 }
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    ask(s, mut v)
+    let ink = if v.env.dark { native.rgb(0xF7F1F1) } else { native.rgb(0x16090C) }
+    let paper = if v.env.dark { native.rgb(0x100B0C) } else { native.rgb(0xF3F4F6) }
+    v.stack("nav") { v =>
+        v.screen("day", native.Screen { title: "Calendar", background: paper }) { v =>
+            v.scroll("page", PAGE) { v =>
+                if !s.problem.is_empty() {
+                    note(mut v, "failed", "Couldn't read the calendar", ink)
+                    note(mut v, "reason", s.problem, ink.fade(0.65))
+                    v.button("retry", "Try again", .Retry, RETRY)
+                } else if s.access == .Asking {
+                    note(mut v, "waiting", "Waiting for calendar access", ink)
+                } else if s.access == .Denied {
+                    note(mut v, "off", "Calendar access is off. Allow it in the phone's settings, then try again.", ink)
+                    v.button("retry", "Try again", .Retry, RETRY)
+                } else {
+                    events(s, mut v, ink)
+                }
+            }
+        }
+    }
+}
+
+priv fn events(s: State, mut v: native.View<Msg>, ink: native.Color) {
+    v.row("steps", native.Style { gap: 12.0 }) { v =>
+        v.button("previous", "Previous day", .Step(-1), BUTTON)
+        v.button("next", "Next day", .Step(1), BUTTON)
+    }
+    if !s.loaded {
+        note(mut v, "reading", "Reading events", ink)
+        return
+    }
+    v.text("date", s.day.label, native.Style { font_size: 22.0, weight: .Bold, color: ink })
+    if s.day.events.is_empty() { note(mut v, "empty", "No events on this day", ink.fade(0.65)) }
+    for i in 0..s.day.events.len() {
+        v.col("event$i", native.Style { gap: 2.0 }) { v =>
+            v.text("title", s.day.events[i].title, native.Style { font_size: 17.0, weight: .Semibold, color: ink })
+            v.text("when", s.day.events[i].when, native.Style { font_size: 15.0, color: ink.fade(0.65), tabular: true })
+        }
+    }
+}
+
+priv fn note(mut v: native.View<Msg>, key: str, words: str, color: native.Color) {
+    v.text(key, words, native.Style { font_size: 17.0, line_height: 24.0, color })
+}
+
+test "a denied request shows why and asks again only when told to" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.called("calendar", "access") == "[]"
+    t.reply("calendar", 200, "false")
+    assert t.called("calendar", "day") == ""
+    assert t.has("nav/day/page/retry")
+    t.tap("nav/day/page/retry")
+    assert t.called("calendar", "access") == "[]"
+    t.reply("calendar", 200, "true")
+    assert t.called("calendar", "day") == "[0]"
+}
+
+test "an empty day says so and an all day event is listed" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Android }, draw, on)
+    t.reply("calendar", 200, "true")
+    t.reply("calendar", 200, "{\"label\":\"Sunday\",\"events\":[]}")
+    assert t.text("nav/day/page/date") == "Sunday"
+    assert t.text("nav/day/page/empty") == "No events on this day"
+    t.tap("nav/day/page/steps/next")
+    assert t.called("calendar", "day") == "[1]"
+    t.reply("calendar", 200, "{\"label\":\"Monday\",\"events\":[{\"title\":\"Holiday\",\"when\":\"All day\"}]}")
+    assert t.text("nav/day/page/event0/title") == "Holiday"
+    assert t.text("nav/day/page/event0/when") == "All day"
+}
+
+test "another day drops the old one while it is read" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("calendar", 200, "true")
+    t.reply("calendar", 200, "{\"label\":\"Sunday\",\"events\":[]}")
+    t.tap("nav/day/page/steps/previous")
+    assert !t.has("nav/day/page/date")
+    assert t.called("calendar", "day") == "[-1]"
+    t.reply("calendar", 200, "{\"label\":\"Saturday\",\"events\":[]}")
+    assert t.text("nav/day/page/date") == "Saturday"
+}
+
+test "a failed read can be tried again" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("calendar", 200, "true")
+    t.reply("calendar", 500, "no calendar")
+    assert t.text("nav/day/page/reason") == "no calendar"
+    t.tap("nav/day/page/retry")
+    assert t.called("calendar", "day") == "[0]"
+}

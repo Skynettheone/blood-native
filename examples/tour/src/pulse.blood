@@ -75,3 +75,68 @@ priv fn blade(mut v: native.View<Msg>, phase: u64, part: f32, size: f32, i: u64,
         })
     }
 }
+
+@derive(Copy, Eq, std.Json)
+pub enum GalleryAxis { Pending, Horizontal, Vertical }
+
+pub fn scrub(mut s: State, drag: native.Drag, width: f32, progress: f32) {
+    if drag.phase is .Start {
+        s.origin = s.gallery
+        s.axis = .Pending
+        return
+    }
+    if s.axis is .Pending && drag.phase is .Move {
+        s.axis = if drag.x * drag.x > drag.y * drag.y { .Horizontal } else { .Vertical }
+    }
+    if s.axis is .Vertical {
+        s.detail.drag(drag, progress, 0.0, -160.0)
+    } else if s.axis is .Horizontal {
+        s.gallery = std.num.clamp(s.origin + 4.0 * drag.x / width.max(1.0), 0.0, 4.0)
+        if drag.phase is .Lift { s.gallery = (s.gallery + 0.5).to_u64().to_f32() }
+        if drag.phase is .Cancel { s.gallery = s.origin }
+    }
+    if !drag.held() { s.axis = .Pending }
+}
+
+priv const NOTES: [str; 5] = [
+    "16 layers form the drop. Eight smaller drops orbit it.",
+    "Each strip turns 15° around the center.",
+    "The strips follow a cubic curve.",
+    "24 overlapping petals tilt by 78°.",
+    "Each bar rotates a little further down the spiral."
+]
+
+pub fn gallery(s: State, mut v: native.View<Msg>, look: Look) {
+    let width = v.env.width - 48.0
+    let size = width.min((v.env.height - v.env.top - v.env.bottom - 274.0).max(80.0))
+    let start = s.gallery.to_u64()
+    let selected = (s.gallery + 0.5).to_u64()
+    v.col("page", native.Style { padding_bottom: v.env.bottom + 18.0, ..PAGE }) { v =>
+        v.text("label", "MOTION GALLERY", native.Style { font: .Mono, font_size: 14.0, color: look.blood })
+        v.text("title$selected", FORMS[selected], native.Style { font: look.anton, font_size: 64.0, line_height: 84.0, color: look.ink })
+        v.col("stage", native.Style { flex: 1.0, align: .Center, justify: .Center }) { v =>
+            let progress = v.shared("detail", s.detail, native.SNAPPY)
+            v.on_press(.InspectShape)
+            v.on_drag { drag => .Scrub(drag, width, progress) }
+            let small = size.min(width * 0.31)
+            let full = native.SharedFrame { width: size, height: size }
+            let thumb = native.SharedFrame { x: (small - width) * 0.5, width: small, height: small }
+            let frame = full.toward(thumb, progress)
+            v.col("wheel", native.Style { width: frame.width, height: frame.height, move_x: frame.x }) { v =>
+                for i in 0..BLADES { blade(mut v, start, s.gallery - start.to_f32(), frame.width, i, look) }
+            }
+            if progress > 0.5 {
+                v.col("details", native.Style { position: .Absolute, left: small + 20.0, right: 0.0, top: 0.0, bottom: 0.0, justify: .Center, gap: 8.0, opacity: progress * 2.0 - 1.0 }) { v =>
+                    v.text("number", "0${selected + 1}  /  05", native.Style { font: .Mono, color: look.blood, font_size: 14.0 })
+                    v.text("note", NOTES[selected], native.Style { font_size: 17.0, line_height: 23.0, color: look.ink })
+                }
+            }
+        }
+        v.text("hint", if s.detail.expanded { "Tap or drag down to return" } else { "Swipe sideways to morph. Tap for details." }, native.Style { color: look.soft, font_size: 16.0, margin_bottom: 16.0 })
+        v.row("options", native.Style { gap: 3.0 }) { v =>
+            for i in 0..FORMS.len() {
+                action(mut v, look, "$i", FORMS[i], .Artwork(i), native.Style { flex: 1.0, padding_y: 16.0, radius: 8.0, font_size: 12.0, background: if i == selected { look.deep } else { look.line }, color: look.ink })
+            }
+        }
+    }
+}

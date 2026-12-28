@@ -170,3 +170,32 @@ test "capture field focus and blur without typed values" {
         assert off.app.capture.steps.is_empty()
     }
 }
+
+test "inspect captured prefixes without changing the original app" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<CaptureState, CaptureMsg>(CaptureState { enabled: true }, Env { platform }, draw_capture, on_capture)
+        t.tap("box")
+        t.hold("box")
+        let r = t.app.view.recorded.clone()
+        assert r.cursor == 4
+        let replay = Test.open_in<CaptureState, CaptureMsg>(CaptureState {}, Env { platform }, draw_capture, on_capture)
+        assert replay.travel(CaptureState { enabled: true }, r)
+        assert replay.app.state.count == 11
+        r.rewind()
+        r.rewind()
+        r.rewind()
+        assert replay.travel(CaptureState { enabled: true }, r)
+        assert replay.app.state.count == 1
+        assert replay.text("box/count") == "1"
+        assert t.app.state.count == 11
+        assert r.record(.Tap("box"))
+        assert replay.travel(CaptureState { enabled: true }, r)
+        assert replay.app.state.count == 2
+        assert r.record(.Tap("missing"))
+        assert !replay.travel(CaptureState { enabled: true }, r)
+        assert replay.app.state.count == 2
+        r.cursor = 88
+        assert !replay.travel(CaptureState { enabled: true }, r)
+        assert replay.app.state.count == 2
+    }
+}

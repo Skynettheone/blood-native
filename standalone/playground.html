@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood Native • Playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#140f12;color:#fbe9eb;font:15px system-ui}
+main{display:grid;grid-template-columns:1fr 1fr;height:100dvh}
+section{display:flex;flex-direction:column;padding:20px;gap:14px;min-width:0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:19px;margin:0}b{color:#ff5973}button{font:inherit;font-weight:600;color:#fff;background:#bc1230;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+textarea{flex:1;resize:none;white-space:pre;tab-size:4;overflow:auto;background:#20191e;color:#fff1f4;font:14px/1.65 monospace;padding:16px;border:1px solid #4b3c45;border-radius:12px}
+iframe{width:100%;height:100%;border:none;background:white}footer{font-size:13px;color:#cebfc9}a{color:#ff899d}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:65dvh 90dvh}section{padding:12px}}
+</style>
+<main>
+<section>
+<header><h1><b>Blood Native</b> / Playground</h1><button disabled>Run changes</button></header>
+<textarea aria-label="Blood source" spellcheck="false" autocapitalize="off" disabled></textarea>
+<footer><span role="status">Loading…</span><a download="main.blood" href="/source">Download last run</a></footer>
+<footer>Local scratch file. Run only trusted Blood. Closing the server discards edits.</footer>
+</section>
+<iframe src="http://127.0.0.1:%PORT%/" title="Live web preview"></iframe>
+</main>
+<script type="module">
+const code=document.querySelector('textarea'), run=document.querySelector('button'), status=document.querySelector('span')
+const initial=await fetch('/source')
+if(!initial.ok) throw Error('Unable to load Blood')
+code.value=await initial.text()
+run.disabled=code.disabled=false
+status.textContent='Edit main.blood and press ⌘/Ctrl + Enter'
+code.oninput=()=>status.textContent='Unsaved changes'
+run.onclick=async()=>{
+  run.disabled=true
+  const body=code.value
+  try{
+    const response=await fetch('/source',{method:'POST',body,headers:{'X-Plasma':'edit'}})
+    const message=await response.text()
+    if(body===code.value)status.textContent=message
+  }catch{status.textContent='Server unavailable'}
+  finally{run.disabled=false}
+}
+code.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run.click()}}
+</script>
+</html>

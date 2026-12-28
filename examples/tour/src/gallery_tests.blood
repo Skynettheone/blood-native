@@ -1,0 +1,34 @@
+namespace app
+
+test "gallery tap and drag share a single wheel on both hosts" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform, width: 390.0, height: 844.0 }, draw, on)
+        t.reply("fonts", 200, "")
+        t.open_link("tour://gallery")
+        let stage = "nav/page/page/stage"
+        let wheel = "$stage/wheel"
+        let width = t.prop(wheel, "width")
+        t.tap(stage)
+        for _ in 0..4 { t.frame() }
+        assert t.prop(wheel, "width") != width
+        t.press(stage)
+        t.move_by(stage, 0.0, 52.0, 64.0)
+        let held = t.prop(wheel, "width")
+        for _ in 0..6 { t.frame() }
+        assert t.prop(wheel, "width") == held
+        t.cancel(stage)
+        t.settle()
+        assert t.has("$stage/details")
+        assert t.prop(wheel, "width") != width
+        t.drag(stage, 0.0, 240.0, 240.0)
+        t.settle()
+        assert !t.has("$stage/details")
+        assert t.prop(wheel, "width") == width
+        t.drag(stage, 0.0, -240.0, 240.0)
+        t.settle()
+        assert t.has("$stage/details")
+        t.tap(stage)
+        t.settle()
+        assert !t.has("$stage/details")
+    }
+}

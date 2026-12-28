@@ -85,6 +85,10 @@ const KEYBOARDS: Record<string, string> = {
   'web-search': 'search',
 }
 
+export function composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
+}
+
 function correct(field: HTMLInputElement, text: string | null, start: number, end: number): void {
   const active = document.activeElement === field
   const { selectionDirection, value: { length } } = field
@@ -323,7 +327,7 @@ export class DomFabric {
         element.addEventListener('focus', () => say('topFocus', { eventCount: family.count }))
         element.addEventListener('blur', () => say('topBlur', { eventCount: family.count }))
         element.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter' || family.shown?.props.multiline) return
+          if (event.key !== 'Enter' || composing(event) || family.shown?.props.multiline) return
           event.preventDefault()
           say('topSubmitEditing', { text: element.value, eventCount: family.count })
           if (family.shown?.props.submitBehavior === 'blurAndSubmit') element.blur()
@@ -460,7 +464,8 @@ export class DomFabric {
     const { props } = node
     element.className = `bn-header${props.largeTitle ? ' bn-large' : ''}`
     element.style.cssText = `height:${this.shape.top + BAR}px;padding-top:${this.shape.top}px;display:${props.hidden ? 'none' : 'flex'}`
-    if (props.backgroundColor !== undefined) element.style.background = color(props.backgroundColor)
+    element.style.colorScheme = props.userInterfaceStyle === 'light' || props.userInterfaceStyle === 'dark' ? props.userInterfaceStyle : ''
+    if (props.backgroundColor !== undefined && (props.backgroundColor !== 0 || !props.largeTitle)) element.style.background = color(props.backgroundColor)
     const title = document.createElement('div')
     title.className = 'bn-title'
     title.textContent = props.title ?? ''
