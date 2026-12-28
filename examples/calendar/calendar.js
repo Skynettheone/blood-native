@@ -1,13 +1,13 @@
 const REACH = 31
 
 export function calendarModule({ calendar, android, now = () => new Date() }) {
+  const today = now()
   return {
     async access() {
       const { granted } = await calendar.requestCalendarPermissionsAsync()
       return granted
     },
     async day(shift) {
-      const today = now()
       const midnight = (days) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + shift + days)
       const start = midnight(0)
       const end = midnight(1)

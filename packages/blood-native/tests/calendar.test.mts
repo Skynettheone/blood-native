@@ -131,6 +131,16 @@ test('all day events come first and a missing title has words', async () => {
   assert.deepEqual(await titles(events, 'Europe/Istanbul', [2026, 6, 10], false), ['Holiday', 'No title'])
 })
 
+test('the buttons move one day at a time when midnight passes with the example open', async () => {
+  process.env.TZ = 'America/New_York'
+  let clock = new Date(2026, 5, 10, 23, 59)
+  const module = calendarModule({ ...fake([]), now: () => clock })
+  assert.equal((await module.day(0)).label, 'Wednesday, June 10, 2026')
+  clock = new Date(2026, 5, 11, 0, 1)
+  assert.equal((await module.day(1)).label, 'Thursday, June 11, 2026')
+  assert.equal((await module.day(-1)).label, 'Tuesday, June 9, 2026')
+})
+
 test('only the calendar example asks for calendar access', () => {
   const read = (path: string) => readFileSync(join(repository, path), 'utf8')
   for (const app of ['template', 'examples/tour']) {
