@@ -30,7 +30,10 @@ final class Renderer {
         this.root = root;
         this.engine = engine;
         density = root.getResources().getDisplayMetrics().density;
-        anton = Typeface.createFromAsset(root.getContext().getAssets(), "Anton.ttf");
+        Typeface title;
+        try { title = Typeface.createFromAsset(root.getContext().getAssets(), "Anton.ttf"); }
+        catch (RuntimeException missing) { title = Typeface.DEFAULT_BOLD; }
+        anton = title;
         engine.onMeasure = id -> {
             View view = views.get(id);
             if (view == null) return null;

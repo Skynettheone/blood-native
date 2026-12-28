@@ -1,5 +1,9 @@
 app_dir="$(cd "${BLOOD_APP:-examples/tour}" && pwd -P)"
 tour_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../examples/tour" && pwd -P)"
+if [[ ( -e "$app_dir/plasma.json" || -L "$app_dir/plasma.json" ) && ! -f "$app_dir/plasma.json" ]]; then
+  echo "Expected a regular file at $app_dir/plasma.json" >&2
+  exit 2
+fi
 slug=""
 scheme=bloodtour
 ios_id=dev.bloodnative.tour.standalone

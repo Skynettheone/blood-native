@@ -15,6 +15,18 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private Engine engine;
+    private java.util.Set<String> disabled = java.util.Collections.emptySet();
+
+    private void configureModules() {
+        try {
+            Bundle metadata = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
+            if (metadata == null || !metadata.containsKey("plasma.modules")) return;
+            disabled = new java.util.HashSet<>(java.util.Arrays.asList("audio","biometrics","ExpoCamera","location","notifications","sensors"));
+            disabled.removeAll(java.util.Arrays.asList(metadata.getString("plasma.modules","").split(",")));
+        } catch (PackageManager.NameNotFoundException error) {
+            throw new IllegalStateException(error);
+        }
+    }
     private RenderSample profile;
     private Renderer renderer;
     private Services services;
@@ -46,6 +58,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        configureModules();
         engine = new Engine(() -> handler.post(this::showFailure));
         engine.setFramesActive(false);
         root = new FrameLayout(this) {
@@ -190,6 +203,10 @@ public final class MainActivity extends Activity {
 
     private void call(int token,String name,String method,JSONArray args) {
         if (!engine.active(token)) return;
+        if (disabled.contains(name)) {
+            engine.reply(token,false,403,"Module disabled in plasma.json");
+            return;
+        }
         String text = args.optString(0,"");
         try {
             switch(name+"."+method) {
@@ -197,6 +214,10 @@ public final class MainActivity extends Activity {
                 case "liquid.load": engine.reply(token,true,200,"{}"); return;
                 case "intro.load":
                     String asset = "drip".equals(text) ? "drip" : "intro";
+                    if (getResources().getIdentifier(asset, "raw", getPackageName()) == 0) {
+                        engine.reply(token,false,404,"");
+                        return;
+                    }
                     engine.reply(token,true,200,"[{\"uri\":\"android.resource://"+getPackageName()+"/raw/"+asset+"\"},false]");
                     return;
                 case "linking.url":

@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "microphone": "Record a voice note when you tap Record."
+  }
+}

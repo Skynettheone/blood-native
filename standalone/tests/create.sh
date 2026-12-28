@@ -7,12 +7,20 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 "$root/standalone/plasma" create firstapp
 test -f firstapp/src/main.blood
+test "$(cat firstapp/plasma.json)" = "{}"
 test -f firstapp/src/package.blood
 BLOOD_APP="$tmp/firstapp"
 source "$root/standalone/identity.sh"
 test "$android_id" = dev.bloodnative.plasma.firstapp
 test "$ios_id" = "$android_id"
 test "$scheme" = plasmafirstapp
+rm firstapp/plasma.json
+mkdir firstapp/plasma.json
+if (source "$root/standalone/identity.sh") 2>/dev/null; then exit 1; fi
+rmdir firstapp/plasma.json
+ln -s missing firstapp/plasma.json
+if (source "$root/standalone/identity.sh") 2>/dev/null; then exit 1; fi
+rm firstapp/plasma.json
 echo existing > firstapp/src/main.blood
 for name in firstapp 'first app' 123 ../outside 'bad&name'; do
   if "$root/standalone/plasma" create "$name" 2>/dev/null; then exit 1; fi

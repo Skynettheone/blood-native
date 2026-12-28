@@ -1,0 +1,52 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    replies: u64 = 0
+    blocked: u64 = 0
+    storage: str = "Loading"
+    media: u32 = 0
+    link: str = "No link"
+}
+
+@derive(Eq)
+pub enum Msg { Media(u32), Reply(u32), Read(u32, str), Saved(bool), Open(str) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Media(status) => { s.media = status }
+        .Reply(status) => {
+            s.replies += 1
+            if status == 403 { s.blocked += 1 }
+        }
+        .Read(status, value) => {
+            s.storage = if status == 404 { "Saving" } else if status == 200 && value == "pilot" { "Restored" } else { "Read failed" }
+        }
+        .Saved(ok) => { s.storage = if ok { "Saved" } else { "Write failed" } }
+        .Open(url) => { s.link = url.clone() }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.on_link { move url => .Open(url.clone()) }
+    let names = ["audio", "biometrics", "ExpoCamera", "location", "notifications", "sensors"]
+    if s.replies < names.len() {
+        let name = names[s.replies]
+        v.call(name, name, "probe", "[]") { move r => .Reply(r.status) }
+    }
+    if s.media == 0 {
+        v.call("media", "intro", "load", "[]") { move r => .Media(r.status) }
+    }
+    if s.storage == "Loading" {
+        v.call("read", "storage", "get", "[\"checkpoint\"]") { move r => .Read(r.status, r.body.clone()) }
+    } else if s.storage == "Saving" {
+        v.call("write", "storage", "set", "[\"checkpoint\",\"pilot\"]") { move r => .Saved(r.ok) }
+    }
+    v.col("screen", native.Style { flex: 1.0, background: native.WHITE, align: .Center, justify: .Center, gap: 16.0 }) { v =>
+        let style = native.Style { font_size: 22.0, color: native.rgb(0x111111) }
+        v.text("result", "Blocked ${s.blocked} of 6", style)
+        v.text("media", "Media ${s.media}", style)
+        v.text("storage", s.storage, style)
+        v.text("link", s.link, style)
+    }
+}
