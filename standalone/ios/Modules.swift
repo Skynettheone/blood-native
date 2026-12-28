@@ -54,10 +54,25 @@ final class Modules {
     private var stateToken: Int?
     private var observers: [NSObjectProtocol] = []
     private var initialURL: URL?
+    private var queuedLinks = 0
 
     func open(_ url: URL) {
         guard let token = linkToken else { initialURL = url; return }
-        engine?.reply(token, true, 200, url.absoluteString, true)
+        if queuedLinks > 0 {
+            enqueueLink(url, token)
+        } else {
+            engine?.reply(token, true, 200, url.absoluteString, true)
+        }
+    }
+
+    private func enqueueLink(_ url: URL, _ token: Int) {
+        queuedLinks += 1
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.queuedLinks -= 1
+            guard self.linkToken == token else { return }
+            self.engine?.reply(token, true, 200, url.absoluteString, true)
+        }
     }
 
     init(engine: Engine, root: UIView, storage: NativeStorage = NativeStorage()) {
@@ -127,10 +142,7 @@ final class Modules {
         case ("linking", "url"):
             linkToken = token
             if let url = initialURL, args.first as? Bool == true {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.linkToken == token else { return }
-                    self.engine?.reply(token, true, 200, url.absoluteString, true)
-                }
+                enqueueLink(url, token)
             }
             initialURL = nil
         case ("fonts", "load"):
