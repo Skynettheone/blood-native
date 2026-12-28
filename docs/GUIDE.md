@@ -497,7 +497,7 @@ v.stack("steps") { v =>
 
 `v.status_bar(.Light)` makes the clock and the battery at the top of the phone white, for a dark page, and `.Dark` makes them black. Without it they follow dark mode.
 
-The bar has the color of the page, or the one you give as `bar`. If the first thing in a screen is a scroll view or a list, the page slides under the bar on iOS, and from iOS 26 the bar is glass. `cmds.scroll_to` with `0.0` goes to the top of the page, just below the bar.
+The bar has the color of the page, or the one you give as `bar`. If the first thing in a screen is a scroll view or a list, the page slides under the bar on iOS, and from iOS 26 the bar is glass. Set `scroll_edge` (`.Auto`, `.Soft`, `.Hard`, or `.Hidden`) to adjust the iOS scroll-edge effect under the header, `blur` (`BlurEffect.UltraThinLight`, `.UltraThinDark`, and the other UIKit blur styles) for a material blur behind a clear or translucent bar, and `scheme` (`.Auto`, `.Light`, or `.Dark`) to match the bar's appearance to the app's theme. `cmds.scroll_to` with `0.0` goes to the top of the page, just below the bar.
 
 ## Tabs
 
