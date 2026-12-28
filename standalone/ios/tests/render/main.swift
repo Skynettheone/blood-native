@@ -159,6 +159,10 @@ func checkLabelReuse() {
         renderer.render()
         precondition(old.text == value, "Retained paragraph must reflect raw text edits")
     }
+    root.bounds.size.width += 1
+    renderer.render()
+    precondition(old.clipsToBounds, "Unchanged text should still clip after a resize")
+    root.bounds.size.width -= 1
     old.accessibilityHint = "Old hint"
     parent.children.removeLast()
     renderer.render()

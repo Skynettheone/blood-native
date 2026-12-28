@@ -42,8 +42,9 @@ final class BloodLayout {
     static void free(long root) {}
     static void add(long parent,long child) {}
     static void style(long node,String key,String value) {}
+    static int layouts;
     static boolean failLayout;
-    static boolean layout(long root,float width,float height) { return !failLayout; }
+    static boolean layout(long root,float width,float height) { layouts++; return !failLayout; }
     static float[] frame(long node) { return new float[]{0,0,100,100,0,0,0,0}; }
     static void measure(long node,View view) {}
 }
@@ -84,7 +85,10 @@ public final class RenderTests extends Instrumentation {
     }
 
     private void check() throws Exception {
-        FrameLayout root = new FrameLayout(getTargetContext());
+        WindowInsets[] insets = { null };
+        FrameLayout root = new FrameLayout(getTargetContext()) {
+            @Override public WindowInsets getRootWindowInsets() { return insets[0]; }
+        };
         Engine engine = new Engine();
         Renderer renderer = new Renderer(root,engine);
         Node screen = new Node(1,"View"), header = new Node(2,"RNSScreenStackHeaderConfig");
@@ -119,6 +123,18 @@ public final class RenderTests extends Instrumentation {
         renderer.render();
         require(a.getBackground()==original && a.getAlpha()==0.5f,"repaint in place");
         require(((android.graphics.drawable.GradientDrawable)a.getBackground()).getColor().getDefaultColor()==android.graphics.Color.BLUE,"repaint color");
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            int layouts = BloodLayout.layouts;
+            insets[0] = new WindowInsets.Builder().setSystemWindowInsets(android.graphics.Insets.of(0,40,0,64)).build();
+            renderer.render();
+            require(BloodLayout.layouts > layouts, "inset change requires layout");
+            layouts = BloodLayout.layouts;
+            renderer.render();
+            require(BloodLayout.layouts == layouts, "unchanged insets allow repaint");
+            insets[0] = null;
+            renderer.render();
+            require(BloodLayout.layouts > layouts, "inset removal requires layout");
+        }
         first.props.clear();
         renderer.render();
         require(a.getBackground()==null && a.getAlpha()==1f,"undo paint");

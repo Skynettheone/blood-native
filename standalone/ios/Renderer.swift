@@ -58,10 +58,10 @@ private final class Words: UILabel {
     func configure(_ value: String, _ p: Props) {
         let next = TextStyle(font: p.font, color: p.tint("color") ?? .label, lines: Int(p.number("numberOfLines")),
                              alignment: p.alignment, height: p.number("lineHeight"), spacing: p.number("letterSpacing"))
+        clipsToBounds = true
         if style == next && attributedText?.string.utf8.elementsEqual(value.utf8) == true { return }
         sizes.removeAll(keepingCapacity: true)
         style = next
-        self.clipsToBounds = true
         self.font = next.font
         self.textColor = next.color
         self.numberOfLines = next.lines
