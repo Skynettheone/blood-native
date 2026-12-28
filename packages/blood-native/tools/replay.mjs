@@ -174,11 +174,11 @@ export function replay(root, trace, minimize = false, search = undefined) {
       return { ...found.outcome, exploration: found.exploration, trace: found.sample }
     }
     const sample = found?.sample ?? trace
-    const shrink = found ? found.outcome.status === 'failed' : minimize
-    const reduction = shrink ? reduceTrace(sample, probe, found?.outcome) : null
+    const initial = found?.outcome ?? (minimize ? probe(sample) : null)
+    const reduction = initial?.status === 'failed' ? reduceTrace(sample, probe, initial) : null
     const reduced = reduction ? { ...sample, steps: reduction.steps } : sample
-    const outcome = execute(reduced)
-    if (found) check(outcome.status === found.outcome.status && outcome.mismatch === found.outcome.mismatch, 'Exploration result changed on replay')
+    const outcome = initial && !found && !reduction ? initial : execute(reduced)
+    if (initial) check(outcome.status === initial.status && outcome.mismatch === initial.mismatch, 'Result changed on replay')
     return { ...outcome, exploration: found?.exploration, trace: reduced, test: regression(reduced, name, starts), probes: reduction?.probes ?? 0, limited: reduction?.limited ?? false }
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -198,18 +198,34 @@ export function readTrace(file) {
   } finally {
     closeSync(fd)
   }
-  check(size <= 32768, 'Trace exceeds 32 KiB')
-  const trace = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
+  return decodeTrace(bytes.subarray(0, size))
+}
+
+async function pipedTrace() {
+  const chunks = []
+  let size = 0
+  for await (const chunk of process.stdin) {
+    size += chunk.length
+    check(size <= 32768, 'Trace exceeds 32 KiB')
+    chunks.push(chunk)
+  }
+  return decodeTrace(Buffer.concat(chunks))
+}
+
+function decodeTrace(bytes) {
+  check(bytes.length <= 32768, 'Trace exceeds 32 KiB')
+  const trace = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   regression(trace)
   return trace
 }
 
 export async function runReplay(args) {
   const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
+    'expect-text': { type: 'string' },
     explore: { type: 'string' }, seed: { type: 'string' }, prefix: { type: 'string' },
     project: { type: 'string', default: '.' }, minimize: { type: 'boolean' }, out: { type: 'string' }, mcp: { type: 'boolean' },
   } })
-  check(positionals.length === 1, 'Usage: blood-native replay trace.json [--project folder] [--minimize] [--explore count --seed n --prefix n] [--out regression_tests.blood]')
+  check(positionals.length === 1, 'Usage: blood-native replay <trace.json|-> [--expect-text value] [--project folder] [--minimize] [--explore count --seed n --prefix n] [--out regression_tests.blood]')
   const number = (key, fallback) => {
     if (values[key] === undefined) return fallback
     check(/^[0-9]+$/.test(values[key]), 'Expected a number for --' + key)
@@ -219,7 +235,13 @@ export async function runReplay(args) {
     limit: number('explore'), seed: number('seed', 1), prefix: number('prefix', 0),
   }
   check(search || (values.seed === undefined && values.prefix === undefined), '--seed and --prefix require --explore')
-  const trace = readTrace(positionals[0])
+  const piped = positionals[0] === '-'
+  check(!piped || !values.mcp, 'MCP needs stdin. Supply a trace file instead.')
+  const trace = piped ? await pipedTrace() : readTrace(positionals[0])
+  if (values['expect-text'] !== undefined) {
+    trace.expect[1] = values['expect-text']
+    regression(trace)
+  }
   const root = resolve(values.project)
   if (values.mcp) {
     check(!search && !values.minimize && !values.out, 'MCP accepts only the trace and project')

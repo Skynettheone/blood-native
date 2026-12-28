@@ -190,6 +190,8 @@ test "a tap counts" {
 
 ## Debug a screen
 
+On an iOS simulator or Android emulator, [record a Plasma app](standalone/README.md#record-a-regression) without editing its source. Pick the text view you want to check, reproduce the bug and export the taps as a Blood test.
+
 Call [`v.record_interactions()`](docs/RECORDER.md) in your development build to capture supported actions. Try the [tap meter](examples/automatic) to copy a trace. The recorder skips typed text and arbitrary drag coordinates.
 
 In a test, rewind the trace and call [`t.travel`](docs/DEVTOOLS.md#inspect-a-recorded-interaction-in-blood) to inspect the app state at that step. Use [`v.recorded.test_source`](docs/DEVTOOLS.md#export-a-test-from-the-app) with the expected result to generate a regression test for CI.

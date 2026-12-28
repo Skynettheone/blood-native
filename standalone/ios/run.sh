@@ -4,6 +4,10 @@ cd "$(dirname "$0")/../.."
 source standalone/identity.sh
 out="$PWD/.build/standalone"
 platform="${PLASMA_IOS_PLATFORM:-iphonesimulator}"
+if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
+  [[ "$platform" = iphonesimulator && "${BLOOD_BUILD_ONLY:-0}" = 0 ]] || exit 2
+  out="$out-record"
+fi
 case "$platform" in
   iphoneos)
     out="$out/device"

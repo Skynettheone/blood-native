@@ -4,6 +4,10 @@ cd "$(dirname "$0")/../.."
 source standalone/identity.sh
 root="$PWD"
 out="$root/.build/android"
+if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
+  [[ "${1:-}" = emulator-* && "${BLOOD_BUILD_ONLY:-0}" = 0 ]] || exit 2
+  out="$out-record"
+fi
 sdk="${ANDROID_HOME:?Set ANDROID_HOME}"
 tools="$sdk/build-tools/${BUILD_TOOLS:-36.0.0}"
 platform="$sdk/platforms/android-36/android.jar"
@@ -26,6 +30,9 @@ cp examples/tour/assets/*.mp4 "$out/res/raw/"
 cp examples/tour/assets/{*.ttf,*.png,Anton-OFL.txt} "$out/assets/"
 "$tools/aapt2" compile --dir "$out/res" -o "$out/res.zip"
 sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/android:label=\"Blood Tour\"/android:label=\"${slug:-Blood Tour}\"/" standalone/android/AndroidManifest.xml > "$out/AndroidManifest.xml"
+if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
+  sed -i.bak 's/<application /<application android:debuggable="true" /' "$out/AndroidManifest.xml"
+fi
 "$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" -R "$out/res.zip" --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
 javac --release 11 -classpath "$platform:$out/zxing.jar" -d "$out/classes" standalone/android/src/dev/bloodnative/tour/*.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "$out/zxing.jar" "$out"/classes/dev/bloodnative/tour/*.class

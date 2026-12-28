@@ -51,6 +51,31 @@ Try the [voice note example](voice/README.md) to record and play a temporary aud
 
 Try the [locked note example](unlock/README.md) to check biometric availability and request a local match.
 
+## Record a regression
+
+Use a simulator or emulator and a development app with a default State. The recorder runs a separate copy of the app. Normal Plasma builds omit this instrumentation. No edits to the app or npm manifest are needed.
+
+From the repo root, set `DEVICE` to the simulator UUID from `xcrun simctl list devices booted`. For Android, use `PLATFORM=android` and the emulator serial from `adb devices`. The last argument to record identifies the device. The argument before it names the text view to check.
+
+```sh
+PLATFORM=ios
+DEVICE="$IOS_UDID"
+APP=examples/counter
+plasma record "$PLATFORM" "$APP" screen/count "$DEVICE"
+```
+
+Tap More twice, then Less. Leave the app open. The next command reads the recording and checks that the counter shows 1. Replay runs on your computer with Node and Blood.
+
+```sh
+plasma trace "$PLATFORM" "$APP" "$DEVICE" |
+  node packages/blood-native/bin/blood-native.mjs replay - --project "$APP" \
+    --expect-text 1 --minimize --out "$APP/src/count_tests.blood"
+```
+
+Always supply the expected text. The trace leaves it blank. A mismatch exits 1 and writes the failing test. Fix the app and run `node packages/blood-native/bin/blood-native.mjs test --project "$APP"`. Pick a new output path for another recording.
+
+The recorder saves up to 64 supported actions in `plasma-debug-trace.json` inside the recorder app's BloodFiles folder. A new launch replaces the previous trace. Each project directory has a separate recorder app ID. Uninstall the Recorder app to clear its data. Check paths for sensitive IDs before sharing. Use deterministic fixtures for external data. Typed text, arbitrary drags, camera frames and network responses are outside the trace. See [supported interactions](../docs/RECORDER.md).
+
 ## More native modules
 
 * [SQLite batches](tests/sqlite/README.md) commit related changes together and roll back on failure.

@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+base="$(cd "$(dirname "$0")" && pwd)"
+case "$1" in
+  record)
+    [[ $# = 5 && "$4" =~ ^[a-zA-Z0-9_./-]{1,160}$ ]] || { echo 'Usage: plasma record ios|android app-directory view-path device' >&2; exit 2; }
+    device="$5" ;;
+  trace)
+    [[ $# = 4 ]] || { echo 'Usage: plasma trace ios|android app-directory device' >&2; exit 2; }
+    device="$4" ;;
+  *) exit 2 ;;
+esac
+BLOOD_APP="$(cd "$3" && pwd -P)"
+export BLOOD_APP
+export PLASMA_TRACE_PATH="$4"
+source "$base/identity.sh"
+id="$ios_id"
+case "$2" in
+  android)
+    adb="${ANDROID_HOME:?}/platform-tools/adb"
+    [[ "$device" =~ ^emulator-[0-9]+$ ]] || exit 2
+    [[ "$("$adb" -s "$device" shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ]] || exit 2
+    if [ "$1" = trace ]; then
+      exec "$adb" -s "$device" shell -T run-as "$id" cat files/BloodFiles/plasma-debug-trace.json
+    fi ;;
+  ios)
+    [[ "$device" =~ ^[a-fA-F0-9-]{36}$ ]] || exit 2
+    if [ "$1" = trace ]; then
+      data="$(xcrun simctl get_app_container "$device" "$id" data)"
+      exec cat "$data/Library/Application Support/BloodFiles/plasma-debug-trace.json"
+    fi ;;
+  *) exit 2 ;;
+esac
+export PLASMA_IOS_PLATFORM=iphonesimulator
+exec "$base/run" "$2" "$BLOOD_APP" "$device"
