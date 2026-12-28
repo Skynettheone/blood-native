@@ -4,6 +4,7 @@ import { Handle, nextTag, openFabric, type Fabric, type FabricNode } from './fab
 import { Foreign } from './foreign'
 import { StepHistory, checkedLimit, type StepSample } from './profile'
 import { Output, Writer } from './wire'
+import { minutesAt, writeZone, zoneName } from './zone'
 
 enum Op {
   Names = 1,
@@ -29,6 +30,7 @@ enum Op {
 }
 
 const REORDER = 256
+const ZONE_MS = 1_000
 const BOUNCY = 1
 const SCREEN_COMES = 2
 const SCREEN_GOES = 4
@@ -70,6 +72,7 @@ enum Ev {
   Redraw,
   Back,
   Foreign = 11,
+  Zone,
 }
 
 export interface Stats {
@@ -102,6 +105,7 @@ export class Host {
   private running = false
   private stopped = false
   private lastFrame = 0
+  private zone = { minutes: NaN, name: '', read: 0 }
   private back: Subscription | null = null
   private shown: Root | null = null
 
@@ -164,7 +168,7 @@ export class Host {
       do {
         this.queued = false
         const from = now()
-        this.input.stamp()
+        this.stamp()
         this.output = this.engine.step(this.input, this.output)
         const mid = now()
         this.input.clear()
@@ -189,10 +193,28 @@ export class Host {
       } while ((this.queued || !this.input.empty) && !this.stopped)
     } catch (error) {
       this.input.clear()
+      this.zone.minutes = NaN
       this.fail(error as Error)
     } finally {
       this.running = false
     }
+  }
+
+  private stamp(): void {
+    const time = Date.now()
+    const minutes = minutesAt(time)
+    this.input.stamp(time, minutes)
+    const { zone } = this
+    const since = Math.abs(time - zone.read)
+    if (minutes === zone.minutes && since < ZONE_MS) return
+    const name = zoneName()
+    const same = minutes === zone.minutes && name === zone.name
+    this.zone = { minutes, name, read: time }
+    if (same) return
+    const from = this.input.length
+    this.input.word(Ev.Zone)
+    writeZone(this.input, time)
+    this.input.moveFirst(from)
   }
 
   private readonly receive = (slot: number, type: string, event: Record<string, unknown>): void => {
