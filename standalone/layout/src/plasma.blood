@@ -34,14 +34,23 @@ fn shrink_factor(s: [f32], p: u64) -> f32 {
 fn inset(f: [f32], node: u64, axis: u64) -> f32 {
     f[node*10+4+axis] + f[node*10+6+axis]
 }
-fn stretch_axis(s: [f32], w: [f32], parent: u64, child: u64) -> f32 {
+fn loose_main() -> f32 { 3.0 }
+fn sizing_mode(s: [f32], w: [f32], parent: u64, child: u64) -> f32 {
     let p = parent*64
     let c = child*64
     let cross = if s[p+13] >= 2.0 { 1u64 } else { 0u64 }
     let align = if s[c+16] > 0.0 { s[c+16] } else { s[p+15] }
-    if align != 4.0 || s[c+18] == 1.0 || s[c+51+cross] == 2.0 || s[c+53+cross] == 2.0 { return 0.0 }
+    if s[c+18] == 1.0 { return 0.0 }
+    if align != 4.0 || s[c+51+cross] == 2.0 || s[c+53+cross] == 2.0 {
+        if (s[c+13] >= 2.0) == (cross == 0) && !known(s[c+2+cross]) && !(s[c+12] > 0.0) { return loose_main() }
+        return 0.0
+    }
     let axis = (cross+1).to_f32()
     if parent == 0 || known(s[p+2+cross]) || w[parent*16+15] == axis { axis } else { -axis }
+}
+fn available_main(w: [f32], f: [f32], node: u64, axis: u64) -> f32 {
+    let a = node*16
+    positive(w[a+2+axis]-w[a+4+axis]-w[a+6+axis]-inset(f,node,axis))
 }
 fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
     let p = node*64
@@ -62,7 +71,13 @@ fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
         if s[child*64+18] == 1.0 || s[child*64+19] == 1.0 { continue }
         if seen { length += positive(s[p+21-axis]) }
         seen = true
-        length += w[b+axis] + w[b+4+axis] + w[b+6+axis]
+        let size = w[b+axis]
+        if !known(s[p+2+axis]) && s[child*64+40+axis] == 1.0 {
+            let available = available_main(w,f,node,axis)
+            let n = prop(s,child*64,2+axis,available)
+            size = larger(inset(f,child,axis),bound(s,child*64,axis,n,available))
+        }
+        length += size + w[b+4+axis] + w[b+6+axis]
         breadth = larger(breadth,w[b+1-axis] + w[b+5-axis] + w[b+7-axis])
     }
     if s[p+17] > 0.0 && w[a+11] > 0.0 { breadth = w[a+11] }
@@ -247,8 +262,11 @@ fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
     for j in first..end {
         let c = j*64
         let a = j*16
-        if w[a+2+axis] != main || w[a+3-axis] != cross || (w[a+15] < 0.0 && s[c+12] > 0.0) {
-            w[a+2+axis] = main
+        let limit = if w[node*16+15] == loose_main() && s[c+40+axis] == 1.0 && s[c+18] != 1.0 {
+            available_main(w,f,node,axis)
+        } else { main }
+        if w[a+2+axis] != limit || w[a+3-axis] != cross || (w[a+15] < 0.0 && s[c+12] > 0.0) {
+            w[a+2+axis] = limit
             w[a+3-axis] = cross
             intrinsic(s,mut w,mut f,j,true)
         }
@@ -341,8 +359,8 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
         next += s[p+1].to_u64()
         if next > count { return 0 }
         for child in first..next {
-            let stretch = stretch_axis(s,w,node,child)
-            w[child*16+15] = stretch
+            let mode = sizing_mode(s,w,node,child)
+            w[child*16+15] = mode
         }
         w[node*16+2] = width
         w[node*16+3] = height

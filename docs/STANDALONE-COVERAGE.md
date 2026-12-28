@@ -6,7 +6,7 @@ The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an ar
 
 ## Layout checks
 
-Each platform matched 3,492 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 36 nested trees. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
+Each platform matched 3,510 reference layouts in the [comparison suite](../standalone/layout/tests/parity.cpp). That includes 1,728 single lines, 1,728 wrapped layouts and 54 nested trees. The suite compares coordinates before pixel rounding. It downloads Yoga for the test executable only.
 
 The Tour checks also cover the centered iOS logo overlay and the gap below the Android blood type buttons. The iOS simulator ran 20 screens. The Android emulator ran 19 and skipped the camera permission prompt. Physical camera, microphone and haptic behavior still need device testing.
 
