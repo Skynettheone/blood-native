@@ -32,7 +32,7 @@ cd examples/calendar
 npx expo start
 ```
 
-Open the project in Expo Go, or use a development build. This has not been tried on a phone.
+Open the project in Expo Go, or use a development build. It was tried in Expo Go on an Android 16 emulator, not on iOS and not on a real phone.
 
 ## What to know
 
