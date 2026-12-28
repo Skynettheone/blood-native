@@ -84,3 +84,30 @@ The Android UI test requires Tour installed on an unlocked emulator at default f
 [The iOS guide](ios/README.md) describes the call protocol. Both hosts support sqlite.execute and sqlite.batch with positional bindings. On Android use one SELECT, INSERT, UPDATE, DELETE, REPLACE, CREATE, DROP or ALTER per call. Comments, explicit transaction statements, PRAGMA, CTEs and database attachments are unsupported. Device storage is local to each app.
 
 Both hosts accept `speech.speak` with one string and `speech.stop` with no arguments. Success means the system queued the text. On Android, the first request starts TextToSpeech and waits up to ten seconds for initialization. Missing engines, rejected utterances and requests stopped during startup return 503. Empty text or text beyond the system length limit returns 400. The Android service tests use an injected voice so they run silently.
+
+## Try a change
+
+From the checkout, run `npm ci` once. With Blood 0.0.23 and the WebAssembly build tools on your path, run `standalone/plasma playground`. Open the printed loopback address. Click More in the counter, change the button label in the editor and press Command+Enter or Ctrl+Enter. The web preview reloads the compiled program and keeps compatible state. Download the last submitted source before stopping the server.
+
+The playground uses a temporary copy of Counter. It runs your local Blood compiler with your permissions. Only run trusted code. The browser uses the web host. To see native views, put your saved main.blood in a Plasma project's src directory and build that project.
+
+## Inspect a Plasma build
+
+Start the installed Tour on a simulator with profiling enabled. Replace UDID with the simulator identifier.
+
+```sh
+SIMCTL_CHILD_PLASMA_PROFILE=1 xcrun simctl launch --console --terminate-running-process UDID dev.bloodnative.tour.standalone
+```
+
+On an Android emulator, set the log level before opening Tour. Restore the old level and restart Tour when finished.
+
+```sh
+old=$(adb shell getprop log.tag.Plasma)
+adb shell setprop log.tag.Plasma DEBUG
+adb shell am start -S -n dev.bloodnative.tour/.MainActivity
+adb logcat -s Plasma:D
+adb shell "setprop log.tag.Plasma '$old'"
+adb shell am start -S -n dev.bloodnative.tour/.MainActivity
+```
+
+Start a Gallery transition or run the Benchmarks grid. A render starts a one-second sample. The host logs commit count, mean renderer time in milliseconds and display callbacks that saw at least one fresh commit per second (`updatedFPS`). Several commits can land on one tick. This excludes independent native drawing and does not measure GPU presentation. iOS reports resident memory and Android reports proportional set size, both in KiB. Compare memory within the same platform. Sampling adds work, so disable it for timing runs.

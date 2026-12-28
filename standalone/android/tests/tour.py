@@ -101,6 +101,12 @@ for page in ['REPRO','GALLERY','BENCHMARKS','PLAYGROUND']:
         tap(labels()['BLOOM'])
         time.sleep(1)
         snapshot('bloom')
+        point = labels()['BLOOM']
+        center = (str(int(point[0])*2//3),str(int(point[1])//2))
+        tap(center)
+        expect('Tap or drag down to return')
+        snapshot('details')
+        tap(center)
         point=labels()['BLOOM']
         adb('shell','input','swipe',point[0],str(int(point[1])//2),'120',str(int(point[1])//2),'400')
         time.sleep(1)
@@ -112,6 +118,19 @@ for page in ['REPRO','GALLERY','BENCHMARKS','PLAYGROUND']:
         tap(labels()['Append'])
         expect('Append 1,000 to 10,000 rows')
         snapshot('append')
+        tap(labels()['Run locally'])
+        for size in ['100 cells', '400 cells']:
+            tap(labels()[size])
+            for _ in range(4):
+                results = labels()
+                if size + ' × 32 updates' in results:
+                    break
+            else:
+                raise RuntimeError('Repaint timeout for ' + size)
+            print(size, next(t for t in results if t.endswith(' ms total')), flush=True)
+            snapshot('grid-' + size.split()[0])
+        tap(labels()['Recorded results'])
+        expect('Append 1,000 to 10,000 rows')
     if page == 'PLAYGROUND':
         expect('Hello, Blood')
         tap(labels()['Reset'])

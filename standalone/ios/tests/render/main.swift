@@ -187,6 +187,18 @@ for title in pages {
         precondition(has("Append 1,000 to 10,000 rows"))
         tap("Animate")
         precondition(has("Animate 3,480 views"))
+        tap("Run locally")
+        for size in ["100 cells", "400 cells"] {
+            tap(size)
+            let deadline = Date(timeIntervalSinceNow: 8)
+            while !has("\(size) × 32 updates") && Date() < deadline { settle() }
+            precondition(has("\(size) × 32 updates"))
+            let result = descendants(root).compactMap { ($0 as? UILabel)?.text }.first { $0.hasSuffix(" ms total") }
+            precondition(result != nil)
+            print(size, result!)
+        }
+        tap("Recorded results")
+        precondition(has("Animate 3,480 views"))
     case "GALLERY":
         tap("BLOOM")
         precondition(descendants(root).compactMap { $0 as? UILabel }.filter { $0.text == "BLOOM" }.count == 2)
