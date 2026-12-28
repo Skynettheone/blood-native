@@ -116,6 +116,17 @@ public final class RenderTests extends Instrumentation {
         engine.updates = null;
         screen.children.remove(paragraph);
         renderer.render();
+        screen.props.put("stackPresentation","formSheet");
+        renderer.render();
+        require(box.getBackground()!=null,"sheet has a surface");
+        screen.props.put("opacity",0.5f);
+        engine.paintChanges = Collections.singletonList(screen);
+        renderer.render();
+        require(box.getBackground()!=null && box.getAlpha()==0.5f,"keep sheet surface on opacity update");
+        screen.props.clear();
+        engine.paintChanges = null;
+        renderer.render();
+        require(box.getBackground()==null && box.getAlpha()==1f,"restore plain screen");
         Object original = a.getBackground();
         first.props.put("backgroundColor",android.graphics.Color.BLUE);
         first.props.put("opacity",0.5f);
