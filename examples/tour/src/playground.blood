@@ -1,0 +1,91 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Playground {
+    label: str = "Hello, Blood"
+    large: bool = true
+    bold: bool = true
+    red: bool = false
+}
+
+@derive(Eq)
+pub enum PreviewEdit {
+    Label(str)
+    Large(bool)
+    Bold(bool)
+    Red(bool)
+    Reset
+    Share
+}
+
+fn Playground.style(p: Playground) -> native.Style {
+    native.Style {
+        font_size: if p.large { 36.0 } else { 22.0 }
+        weight: if p.bold { .Bold } else { .Regular }
+        color: native.rgb(if p.red { 0xFF5268 } else { 0xFBE9EB })
+        text_align: .Center
+    }
+}
+
+fn Playground.source(p: Playground) -> str {
+    let label = native.quoted(p.label).replace("$$", "$$$$")
+    let size = if p.large { "36.0" } else { "22.0" }
+    let weight = if p.bold { "Bold" } else { "Regular" }
+    let color = if p.red { "0xFF5268" } else { "0xFBE9EB" }
+    "v.text(\"label\", $label, native.Style {\n  font_size: $size,\n  weight: .$weight,\n  color: native.rgb($color),\n  text_align: .Center\n})"
+}
+
+pub fn Playground.edit(mut p: Playground, move edit: PreviewEdit, mut cmds: native.Cmds<Msg>) {
+    match move edit {
+        .Label(text) => {
+            let out = std.bytes.Bytes.new()
+            for i in 0..text.len() {
+                let b = text.byte(i)
+                out.push_byte(if b < 32 { ' ' } else { b })
+            }
+            p.label = out.into_str_lossy()
+            return
+        }
+        .Large(on) => { p.large = on }
+        .Bold(on) => { p.bold = on }
+        .Red(on) => { p.red = on }
+        .Reset => { p = Playground {} }
+        .Share => { cmds.share(p.source()) }
+    }
+    cmds.blur()
+}
+
+pub fn playground(s: State, mut v: native.View<Msg>, look: Look) {
+    let p = s.playground
+    let row = native.Style { align: .Center, justify: .Between, height: 48.0 }
+    let label = native.Style { font_size: 17.0, color: look.ink }
+    let panel = native.Style { padding_x: 16.0, radius: 18.0, background: native.rgb(0x1C1C1E) }
+    v.scroll("page", native.Style { gap: 14.0, padding_bottom: v.env.bottom + 28.0, ..PAGE }) { v =>
+        v.text("heading", "Playground", native.Style { font_size: 32.0, weight: .Bold, color: look.ink })
+        v.col("preview", native.Style { padding_y: 28.0, ..panel }) { v =>
+            v.text("label", p.label, p.style())
+        }
+        v.col("controls", panel) { v =>
+            v.field("label", p.label, native.Field { placeholder: "Type a label", return_key: .Done, autocorrect: false, max_length: 36, tint: look.blood }, native.Style { height: 52.0, ..label }) { move text => .EditPreview(.Label(move text)) }
+            v.on_submit(.Done)
+            v.space("line", native.Style { height: 1.0, background: native.rgb(0x38383A) })
+            v.row("large", row) { v =>
+                v.text("title", "Large text", label)
+                v.switch("on", p.large, look.blood) { on => .EditPreview(.Large(on)) }
+            }
+            v.row("bold", row) { v =>
+                v.text("title", "Bold", label)
+                v.switch("on", p.bold, look.blood) { on => .EditPreview(.Bold(on)) }
+            }
+            v.row("red", row) { v =>
+                v.text("title", "Red ink", label)
+                v.switch("on", p.red, look.blood) { on => .EditPreview(.Red(on)) }
+            }
+        }
+        v.text("source", p.source(), native.Style { font: .Mono, font_size: 13.0, line_height: 19.0, color: look.ink, padding_y: 14.0, ..panel })
+        v.row("actions", native.Style { gap: 12.0, align: .Center }) { v =>
+            action(mut v, look, "reset", "Reset", .EditPreview(.Reset), native.Style { flex: 1.0, background: panel.background, ..look.button() })
+            action(mut v, look, "share", "Share code", .EditPreview(.Share), native.Style { flex: 1.0, ..look.button() })
+        }
+    }
+}

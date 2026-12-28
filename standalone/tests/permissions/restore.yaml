@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Saved"
+- assertVisible: "Blocked 6 of 6"
+- assertVisible: "Media 404"
+- assertVisible: "Cleanup 200"
+- stopApp
+- openLink: "${SCHEME}://resume"
+- tapOn:
+    text: "Open"
+    optional: true
+- assertVisible: "Restored"
+- assertVisible: "Blocked 6 of 6"
+- assertVisible: "${SCHEME}://resume"

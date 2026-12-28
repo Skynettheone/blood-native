@@ -1,0 +1,34 @@
+namespace app
+
+test "playground previews, shares escaped Blood and restores the original" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform, dark: true }, draw, on)
+        t.reply("fonts", 200, "")
+        t.tap("nav/home/cover/start")
+        t.tap("nav/home/page/18")
+        let page = "nav/page/page"
+        let before = t.text("$page/source")
+        let label = "$page/preview/label"
+        let color = t.prop(label, "color")
+        let size = t.prop(label, "fontSize")
+        t.type_text("$page/controls/label", "Ada \"$$x\"")
+        assert t.text(label) == "Ada \"$$x\""
+        t.flip("$page/controls/large/on", false)
+        t.flip("$page/controls/bold/on", false)
+        t.flip("$page/controls/red/on", true)
+        assert t.prop(label, "color") != color
+        assert t.prop(label, "fontSize") != size
+        let source = t.text("$page/source")
+        assert source.contains("Ada \\\"$$$$x\\\"")
+        assert source.contains(".Regular")
+        assert source.contains("22.0")
+        assert source.contains("0xFF5268")
+        t.tap("$page/actions/share")
+        assert t.called("share", "text").contains("0xFF5268")
+        t.tap("$page/actions/reset")
+        assert t.text("$page/source") == before
+        assert t.text(label) == "Hello, Blood"
+        assert t.prop(label, "color") == color
+        assert t.prop(label, "fontSize") == size
+    }
+}

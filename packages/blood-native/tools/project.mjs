@@ -57,7 +57,8 @@ export function webAssetFiles(project) {
 }
 
 export function openProject(root) {
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const file = join(root, 'package.json')
+  const manifest = !existsSync(file) && existsSync(join(root, 'plasma.name')) ? {} : JSON.parse(readFileSync(file, 'utf8'))
   const options = { app: 'src', engine: 'auto', blood: TESTED_BLOOD, ...manifest['blood-native'] }
   if (process.env.BLOOD_ENGINE) options.engine = process.env.BLOOD_ENGINE
   if (!['auto', 'native', 'javascript'].includes(options.engine)) {

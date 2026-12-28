@@ -7,20 +7,23 @@
   </picture>
 </h1>
 
-<p align="center"><b>Write iOS and Android apps in Blood. Real native views, run with Expo.</b></p>
+<p align="center"><b>Write iOS and Android apps in Blood. Run with Plasma or Expo.</b></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/blood-native"><img src="assets/badges/npm.svg" alt="Version on npm"></a>
 <a href="#license"><img src="assets/badges/license.svg" alt="MIT license"></a>
-<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.23"></a>
+<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.25"></a>
 <a href="https://docs.expo.dev"><img src="assets/badges/expo.svg" alt="Expo SDK 58"></a>
 <a href="#where-it-runs"><img src="assets/badges/platforms.svg" alt="iOS 17 and later, Android 9 and later"></a>
 <a href="#limits"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
 
-[Blood](https://blood-lang.org) is a new compiled language by [Anomaly](https://github.com/anomalyco/blood). That is the whole point of this project: you write a phone app in their language. The screens, the logic, the motion and the tests are all Blood.
+Write your screens, gestures, app logic and tests in [Blood](https://blood-lang.org), a compiled language by [Anomaly](https://github.com/anomalyco/blood). The same [Tour app](examples/tour) runs two ways.
 
-Blood Native draws your program straight onto React Native's Fabric renderer, so your screen is made of real iOS and Android views and React is never in the render path. You create, run, hot reload and build the app with Expo.
+- **[Blood Native Plasma](#try-plasma)** builds from source without React Native, Expo, JavaScript or Yoga. Blood computes the layout. Swift and Java hosts draw UIKit and Android views. Plasma is experimental. [Check native API coverage](docs/STANDALONE-COVERAGE.md).
+- **[Expo](#start-with-expo)** is the default for new projects. It gives you Expo Go, hot reload and Expo packages. React Native’s Fabric renderer draws the views.
+
+[Try the browser editor](#edit-blood-in-the-browser) · [Explore Tour Lab](#tour-lab) · [Turn taps into a regression test](#debug-a-screen)
 
 [Coralogix’s ng-native](https://github.com/coralogix/ng-native) showed how Angular could render native views through React Native’s Fabric renderer. That example inspired Blood Native’s approach to rendering.
 
@@ -66,7 +69,20 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
-You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.23, and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
+### Edit Blood in the browser
+
+Install Node 22.13 or newer, Blood 0.0.25 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.
+
+```sh
+npm ci
+standalone/plasma playground
+```
+
+Open the local address printed in the terminal. Click **More** once, change the button label to **Again** in the editor and press **Run changes**. The preview should still show 1. The editor compiles a temporary copy of Counter on your computer. Only run trusted code and [download your edits](standalone/README.md#try-a-change) before stopping the server.
+
+### Start with Expo
+
+You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.25, and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
@@ -75,7 +91,7 @@ cd my-app
 npx expo start
 ```
 
-If you have another version of Blood, it downloads 0.0.23 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
+If you have another version of Blood, it downloads 0.0.25 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
 
 `doctor` checks your tools and says what is missing. `new` writes the app and installs its packages. Then scan the QR code with Expo Go, or press `i` or `a` for a simulator. The app is `src/main.blood`.
 
@@ -85,12 +101,38 @@ To build your own copy of the app instead of using Expo Go, you also need Xcode 
 
 It works in PowerShell on 64-bit Windows 11, for the browser and for Android. iOS builds need a Mac. You need:
 
-- Blood 0.0.23, from [its installer for Windows](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md#install-it). There, Blood doesn't download another version by itself.
+- Blood 0.0.25, from [its installer for Windows](https://github.com/anomalyco/blood/blob/v0.0.25/docs/windows-bootstrap.md#install-it). There, Blood doesn't download another version by itself.
 - The NDK from Android Studio. Its clang compiles the app for the browser and for Android.
 - For `npx blood-native test`: [LLVM](https://github.com/llvm/llvm-project/releases), and the Visual Studio Build Tools with the C++ desktop workload and a Windows SDK. The clang of LLVM-MinGW can't link the tests. If you have both, put `C:\Program Files\LLVM\bin` first in `PATH`.
 - For `npx expo run:android`: a JDK. The build can fail because Windows limits a path to 260 characters. [Expo's guide](https://docs.expo.dev/troubleshooting/windows-long-paths/) says how to fix it.
 
 [Guide](docs/GUIDE.md) · [For coding agents](template/AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+
+### Try Plasma
+
+Clone this repository and install Blood 0.0.25. Boot one arm64 iPhone simulator or Android emulator. Replace `emulator-5580` with the serial shown by `adb devices`. From the repository root, run the pair of commands for your platform.
+
+| Target | Check the tools | Build and open Tour |
+| --- | --- | --- |
+| iPhone simulator | `standalone/plasma doctor ios` | `standalone/plasma run ios` |
+| Android emulator | `standalone/plasma doctor android` | `standalone/plasma run android examples/tour emulator-5580` |
+
+[Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
+
+### Tour Lab
+
+Tap **Explore demos** and scroll to **Lab**. Start with **Repro**. Add an item, tap **Coupon** twice, then tap **Remove**. The cart is empty, but the total is −5. **Minimize failure** drops the extra tap. **Try fix** replays the three remaining taps and shows a total of 0. **Share test** exports a failing Blood test for the original cart.
+
+<p align="center">
+  <img src="docs/assets/plasma-repro.png" width="30%" alt="Repro shows the empty cart at minus five and the three taps that caused it.">
+  <img src="docs/assets/plasma-gallery.png" width="30%" alt="Gallery shows Bloom with five shapes to choose from.">
+  <img src="docs/assets/plasma-grid.png" width="30%" alt="The live repaint test reports elapsed time for 32 updates of 400 cells.">
+</p>
+<p align="center"><sub>Plasma on the Android API 36 emulator. Repro, Gallery and Benchmarks.</sub></p>
+
+- **Gallery** lets you drag sideways to morph the artwork. Drag up to open its details, then grab it mid-transition to reverse direction.
+- **Playground** lets you edit a native label and share the Blood code for its size, weight and color.
+- **Benchmarks → Run locally** recolors 100 or 400 cells 32 times. The timer includes scheduling. The [recorded comparisons](examples/tour/README.md#lab) come from a separate iPhone simulator run.
 
 ## An app
 
@@ -148,13 +190,18 @@ test "a tap counts" {
 
 ## Debug a screen
 
-[Record interactions automatically](docs/RECORDER.md) with one call in your draw function. Try the [tap meter](examples/automatic) to copy and replay a trace.
+On an iOS simulator or Android emulator, [record a Plasma app](standalone/README.md#record-a-regression) without editing its source. Pick the text view you want to check, reproduce the bug and export the taps as a Blood test.
+
+Call [`v.record_interactions()`](docs/RECORDER.md) in your development build to capture supported actions. Try the [tap meter](examples/automatic) to copy a trace. The recorder skips typed text and arbitrary drag coordinates.
+
+In a test, rewind the trace and call [`t.travel`](docs/DEVTOOLS.md#inspect-a-recorded-interaction-in-blood) to inspect the app state at that step. Use [`v.recorded.test_source`](docs/DEVTOOLS.md#export-a-test-from-the-app) with the expected result to generate a regression test for CI.
 
 [Run the replay playground](docs/REPLAY.md) to reproduce a stale reply, step back through the interaction and turn seven taps into a five-step failing Blood test. You can also inspect a saved trace from an MCP client.
 
 - [Inspect renders and recover state after an edit](docs/DEVTOOLS.md)
 - [Preview Blood upgrades on your app](docs/UPGRADE.md)
 - [Add battery support and generate typed Expo bindings](docs/MODULES.md)
+- [List the events of one day](examples/calendar) from the phone's calendar
 - [Tune variable-height feeds and interrupt springs](docs/LISTS_AND_MOTION.md)
 
 ## Hot reload
@@ -163,9 +210,13 @@ test "a tap counts" {
   <img src="docs/assets/hot-reload.gif" width="880" alt="A title and a color are changed in the code. The phone follows after each save and the count stays at 3.">
 </p>
 
-Save a `.blood` file and the phone follows, with its state kept. In Expo Go on an Android emulator that took 0.9 to 1.5 seconds from the save to the screen. If the code doesn't compile, the phone shows the file, the line and the message until it does.
+Expo keeps your app state when you save a `.blood` file. In Expo Go on an Android emulator that took 0.9 to 1.5 seconds from the save to the screen. If the code doesn't compile, the phone shows the file, the line and the message until it does.
+
+For Plasma, repeat the [run command](#try-plasma) after editing. This rebuilds and relaunches the app.
 
 ## What you get
+
+This list covers the default Expo workflow. Check [Plasma feature coverage](docs/STANDALONE-COVERAGE.md) for the standalone hosts.
 
 - **Native views.** Text, images, scroll views, long lists with rows of any height, fields, switches, pull to refresh and spinners. A step sends only what changed.
 - **Native screens.** Stacks, headers, modals and sheets with the system's own back gesture. A screen is open because you draw it.
@@ -195,13 +246,16 @@ What was tried so far, on one Mac:
 | --- | --- | --- |
 | Expo Go | Simulator, iOS 27.2: a new app, Tour, Pint, hot reload | Emulator, Android 16: a new app, Tour, Pint, hot reload |
 | Release build | Simulator, iOS 27.2: Tour, Pint and News as machine code | Emulator, Android 16: Tour, Pint, News and Counter as machine code |
-| A real phone | Not tried yet | Not tried yet |
+| Plasma Tour | 20 screens on the iPhone 18 Pro simulator, iOS 27.2 | 19 screens on an arm64 API 36 emulator. The test skips the camera prompt. |
+| Physical devices | [Tour in Expo Go](https://github.com/erkamyaman/blood-native/discussions/136). Plasma testing pending. | Plasma testing pending. |
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
 
 In the Android release build of Pint, the compiled app with its logic, view tree, diff and springs is a library of 384 KB. The rest of the 30 MB is React Native, Expo and the JavaScript copy.
 
 ## Speed
+
+The table below compares Blood Native’s Expo release build with React Native. To measure Plasma on your own device, open [Tour Lab](#tour-lab) and run the grid test. It measures a different workload.
 
 <p align="center">
   <img src="docs/assets/benchmark.png" width="880" alt="Type one letter in a search of 50,000 names: 7 ms in Blood Native, 94 ms in React Native. Select a row: 2.1 and 16.7 ms. Swap two rows: 4.1 and 21.7 ms. Change every 10th row: 6.0 and 19.4 ms. Redraw 3,480 cells: 59 and 26 fps.">
@@ -222,7 +276,7 @@ Both draw through the same native renderer. The difference is the code before it
 
 The time goes from an update until the new views are laid out. The numbers are the middle of 5 runs of a release build with React Native 0.88.2, on an iPhone 18 Pro simulator on an M4 Mac. [All results, and how to run them yourself](examples/bench)
 
-While you develop, your code runs as JavaScript, and an update takes two to three and a half times as long as in React Native with `memo`. [`examples/speed`](examples/speed) compares that. A real phone, the start of the app and memory have not been measured.
+In Expo Go, your code runs as JavaScript, and an update takes two to three and a half times as long as in React Native with `memo`. [`examples/speed`](examples/speed) compares that. A real phone, the start of the app and memory have not been measured.
 
 ## How it works
 
@@ -233,7 +287,7 @@ While you develop, your code runs as JavaScript, and an update takes two to thre
   </picture>
 </p>
 
-Blood compares two versions of your screen and sends a short list of operations. A small host passes them to Fabric.
+Blood compares two versions of your screen and sends a short list of operations. In Expo, the host passes them to Fabric. In Plasma, [Blood computes the frames](standalone/layout/README.md) and the platform measures text and draws native views.
 
 Expo Go can't load your machine code, and its JavaScript engine has no WebAssembly. So in development your code becomes JavaScript. A release build uses the machine code. [The whole story](docs/ARCHITECTURE.md) · [How I built it](https://erkamyaman.dev/posts/how-i-built-blood-native/)
 
@@ -258,8 +312,8 @@ In this repository, `npm test` runs all tests and `npm run check` checks the typ
 ## Limits
 
 - **It is an early alpha,** made on 24 December 2026. Names can change. Blood itself is pre-alpha and says so.
-- **It was tried on a simulator and an emulator,** not on a real phone yet.
-- **Compiled code on Android needs a 64-bit ARM phone.** Others run the slower JavaScript copy. Android 9 and iOS 17 are the oldest versions.
+- **Plasma is experimental.** Its layout runs left to right. Test on a physical device before shipping. The iPhone build needs signing and provisioning.
+- **Android machine code requires arm64.** Expo can fall back to JavaScript. Plasma requires arm64 and has no JavaScript fallback.
 - **A drag doesn't work inside something that scrolls.** The scroll view takes the finger after a few points.
 - **Updates over the air** were tried by swapping the bundle by hand, not with EAS Update.
 

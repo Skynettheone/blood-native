@@ -245,3 +245,36 @@ pub fn draw(_: State, mut v: native.View<Msg>) {
     assert.doesNotMatch(result.test, /sample-password-456|sample-secret-123/)
   }
 })
+
+test('replays a copied trace against the intended text', () => {
+  const input = JSON.stringify({ ...trace, expect: ['lab/title', 'Yesterday'] })
+  const result = spawnSync(process.execPath, [cli, 'replay', '-', '--project', root, '--expect-text', 'Today'], { input, encoding: 'utf8' })
+  assert.equal(result.status, 1, result.stderr)
+  assert.ok(result.stdout, result.stderr)
+  const report = JSON.parse(result.stdout)
+  assert.equal(report.status, 'failed')
+  assert.deepEqual(report.trace.expect, trace.expect)
+  assert.equal(report.test, regression(trace))
+})
+
+test('rejects oversized stdin, unsafe replacements and sharing stdin with MCP', () => {
+  for (const [args, error] of [
+    [[], '32 KiB'], [['--expect-text', '$bad'], 'Invalid trace string'], [['--mcp'], 'MCP needs stdin'],
+  ] as const) {
+    const input = args.length ? JSON.stringify(trace) : ' '.repeat(32769)
+    const result = spawnSync(process.execPath, [cli, 'replay', '-', ...args], { input, encoding: 'utf8' })
+    assert.equal(result.status, 1)
+    assert.ok(result.stderr.includes(error), result.stderr)
+  }
+})
+
+test('minimize keeps a passing Plasma recording intact without an npm manifest', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'bn-plasma-replay-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  cpSync(join(repository, 'examples/counter/src'), join(folder, 'src'), { recursive: true })
+  writeFileSync(join(folder, 'plasma.name'), 'counter')
+  const result = replay(folder, { version: 1, steps: [['tap', 'screen/buttons/more']], expect: ['screen/count', '1'] }, true)
+  assert.equal(result.status, 'passed')
+  assert.equal(result.trace.steps.length, 1)
+  assert.equal(result.probes, 0)
+})

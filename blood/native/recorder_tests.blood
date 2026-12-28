@@ -69,3 +69,22 @@ test "recorder exports gestures and lifecycle actions with escaped text" {
     let goal = TraceGoal { path: "caption", text: "say \"hi\"", platform: .Android }
     assert r.trace(goal) == "{\"version\":1,\"steps\":[[\"press\",\"box\"],[\"wait\",55],[\"cancel\",\"box\"],[\"press\",\"box\"],[\"release\",\"box\"],[\"pull\",\"feed\"],[\"open_tab\",\"tabs/1\"],[\"swipe_back\",\"page\"],[\"leave\"],[\"come_back\"],[\"back\"],[\"settle\"]],\"platform\":\"Android\",\"expect\":[\"caption\",\"say \\\"hi\\\"\"]}"
 }
+
+test "export a runnable assertion for the current prefix only" {
+    let r = Recorder {}
+    assert r.record(.Tap("more"))
+    assert r.record(.Tap("later"))
+    r.rewind()
+    let goal = TraceGoal { path: "value", text: "say \"hi\"", require_path: "hint", require_text: "ready", platform: .Android }
+    let source = r.test_source(goal, true)
+    assert source.contains("init(), native.Env { platform: .Android }")
+    assert source.contains("t.tap(\"more\")")
+    assert !source.contains("later")
+    assert source.contains("assert t.text(\"hint\") == \"ready\"")
+    assert source.contains("assert t.text(\"value\") == \"say \\\"hi\\\"\"")
+    assert r.record(.Wait(500))
+    assert r.test_source(goal, false).contains("t.wait(500.0)")
+    assert r.test_source(TraceGoal { path: "value", text: "ok", require_path: "bad path" }, false).is_empty()
+    r.steps[0] = .Tap("invalid path")
+    assert r.test_source(goal, false).is_empty()
+}

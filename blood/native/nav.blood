@@ -3,6 +3,60 @@ namespace native
 @derive(Copy, Eq)
 pub enum Presentation { Push, Modal, Sheet, FullScreen }
 
+@derive(Copy, Eq)
+pub enum ScrollEdge { Auto, Soft, Hard, Hidden }
+
+@derive(Copy, Eq)
+pub enum BlurEffect {
+    None
+    ExtraLight
+    Light
+    Dark
+    Regular
+    Prominent
+    UltraThin
+    Thin
+    Material
+    Thick
+    Chrome
+    UltraThinLight
+    ThinLight
+    MaterialLight
+    ThickLight
+    ChromeLight
+    UltraThinDark
+    ThinDark
+    MaterialDark
+    ThickDark
+    ChromeDark
+}
+
+priv fn BlurEffect.name(b: BlurEffect) -> u32 {
+    match b {
+        .None => S_NONE
+        .ExtraLight => S_EXTRA_LIGHT
+        .Light => S_LIGHT
+        .Dark => S_DARK
+        .Regular => S_REGULAR
+        .Prominent => S_PROMINENT
+        .UltraThin => S_SYSTEM_ULTRA_THIN_MATERIAL
+        .Thin => S_SYSTEM_THIN_MATERIAL
+        .Material => S_SYSTEM_MATERIAL
+        .Thick => S_SYSTEM_THICK_MATERIAL
+        .Chrome => S_SYSTEM_CHROME_MATERIAL
+        .UltraThinLight => S_SYSTEM_ULTRA_THIN_MATERIAL_LIGHT
+        .ThinLight => S_SYSTEM_THIN_MATERIAL_LIGHT
+        .MaterialLight => S_SYSTEM_MATERIAL_LIGHT
+        .ThickLight => S_SYSTEM_THICK_MATERIAL_LIGHT
+        .ChromeLight => S_SYSTEM_CHROME_MATERIAL_LIGHT
+        .UltraThinDark => S_SYSTEM_ULTRA_THIN_MATERIAL_DARK
+        .ThinDark => S_SYSTEM_THIN_MATERIAL_DARK
+        .MaterialDark => S_SYSTEM_MATERIAL_DARK
+        .ThickDark => S_SYSTEM_THICK_MATERIAL_DARK
+        .ChromeDark => S_SYSTEM_CHROME_MATERIAL_DARK
+    }
+}
+
 pub struct Screen {
     pub title: str = ""
     pub large_title: bool = false
@@ -18,6 +72,9 @@ pub struct Screen {
     pub bar: Color = Color { argb: 0 }
     pub title_color: Color = Color { argb: 0 }
     pub background: Color = Color { argb: 0 }
+    pub blur: BlurEffect = .None
+    pub scroll_edge: ScrollEdge = .Auto
+    pub scheme: ColorScheme = .Auto
 }
 
 pub struct Parts {
@@ -59,10 +116,19 @@ pub fn View.screen<Msg>(mut v: View<Msg>, key: str, s: Screen, body: |mut View<M
         v.set_num(i, K_SHEET_LARGEST_UNDIMMED_DETENT, if s.nonmodal { 0.0 } else { -1.0 })
     }
     let nested = bar && v.env.platform is .Ios && !(s.presentation is .Push)
+    let target = i
     if nested {
         let _ = v.wrap("~stack", V_STACK, Style { flex: 1.0 })
-        let inner = v.wrap("~screen", V_SCREEN, Style { background: fill, ..FILL })
-        v.screen_props(inner)
+        target = v.wrap("~screen", V_SCREEN, Style { background: fill, ..FILL })
+        v.screen_props(target)
+    }
+    if !android && bar {
+        v.set_name(target, K_TOP_SCROLL_EDGE_EFFECT, match s.scroll_edge {
+            .Auto => S_AUTOMATIC
+            .Soft => S_SOFT
+            .Hard => S_HARD
+            .Hidden => S_HIDDEN
+        })
     }
     let page = v.wrap("~page", if android { V_SCREEN_CONTENT } else { V_SAFE_AREA }, Style { flex: 1.0, background: if android && sheet { fill } else { CLEAR } })
     let outer = std.mem.replace(mut v.parts, Parts {})
@@ -99,7 +165,7 @@ pub fn View.screen<Msg>(mut v: View<Msg>, key: str, s: Screen, body: |mut View<M
     if android && sheet && s.grabber { v.space("~grabber", Style { position: .Absolute, top: 10.0, left: v.env.width / 2.0 - 16.0, width: 32.0, height: 4.0, radius: 2.0, background: if v.env.dark { WHITE.fade(0.35) } else { BLACK.fade(0.25) } }) }
     if !android { v.set_json(page, K_EDGES, if bar && !slides && glass { "{\"top\":true,\"right\":false,\"bottom\":false,\"left\":false}" } else { "{\"top\":false,\"right\":false,\"bottom\":false,\"left\":false}" }) }
     v.close()
-    v.header(s, parts, if s.bar.argb != 0 { s.bar } else if slides && glass { CLEAR } else { fill }, android, slides)
+    v.header(s, parts, if s.bar.argb != 0 { s.bar } else if slides && (glass || !(s.blur is .None)) { CLEAR } else { fill }, android, slides)
     if nested {
         v.close()
         v.close()
@@ -139,6 +205,12 @@ priv fn View.header<Msg>(mut v: View<Msg>, s: Screen, parts: Parts, bar: Color, 
     } else {
         v.set_bool(i, K_LARGE_TITLE, s.large_title)
         v.set_bool(i, K_TRANSLUCENT, slides)
+        v.set_name(i, K_BLUR_EFFECT, s.blur.name())
+        v.set_name(i, K_USER_INTERFACE_STYLE, match s.scheme {
+            .Auto => S_UNSPECIFIED
+            .Light => S_LIGHT
+            .Dark => S_DARK
+        })
         if s.large_title { v.set_color(i, K_LARGE_TITLE_BACKGROUND_COLOR, CLEAR) }
         v.set_bool(i, K_LARGE_TITLE_HIDE_SHADOW, true)
     }

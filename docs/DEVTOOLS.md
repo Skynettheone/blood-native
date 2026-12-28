@@ -55,3 +55,30 @@ Tap **More** in the counter, edit its label and save. The number should survive 
 | `load-failed` | Restoring threw an error. The host discarded that engine and opened a fresh one. |
 
 The reload mechanism keeps a separate snapshot in memory. This can contain sensitive application data. The generated adapter uses the app's JSON support for `State`. The decoder determines compatibility, so a change in meaning can still require a manual restart even if decoding succeeds. A compile error lets you fix the code and retry. A full page refresh or process restart discards the snapshot. Native handles and pending work do not migrate.
+
+## Inspect a recorded interaction in Blood
+
+Enable [automatic recording](RECORDER.md) at the top of the app's draw function in a development build. The recorder keeps actions in memory. State inspection happens in a test with the app's own types. You can inspect a prefix without serializing the state or changing the running app.
+
+Try this inside a test in the [tap meter](../examples/automatic/src/main.blood).
+
+```blood
+let t = native.Test.open<State, Msg>(State {}, draw, on)
+t.tap("meter/actions/more")
+t.tap("meter/actions/less")
+let history = t.app.view.recorded.clone()
+history.rewind()
+assert t.travel(State {}, history)
+assert t.app.state.count == 1
+history.next()
+assert t.travel(State {}, history)
+assert t.text("meter/count") == "0"
+```
+
+Keep the history separate. Each successful trip replaces the test with a fresh run through the cursor in its current environment. Recording a new step after rewinding replaces the remaining steps. If the prefix is malformed or a tap target disappeared, travel returns false and leaves the test unchanged. This replays supported actions only. Supply the same starting state and deterministic fixtures. It cannot restore native handles, external responses or typed input.
+
+## Export a test from the app
+
+Use `v.recorded.test_source(goal, false)` to get a Blood test for the current prefix. Pass `true` if the app starts with `init()`. The goal is a `native.TraceGoal` with the expected text, path and platform. Use a known correct value when reproducing a failure. The method returns an empty string for invalid input.
+
+Exclude the export button with `v.exclude_from_recording("export")` before drawing it. Share the result with `cmds.share(source)` in the message handler. Review the paths and expected text before sharing. Save it as `src/regression_tests.blood` in a standard app with namespace `app`, rename the test if you keep several, and run `blood-native test` in the project. Use the [replay CLI](REPLAY.md) to minimize a failing trace or handle a different namespace.

@@ -130,6 +130,8 @@ test "more, then less" {
 
 ## Layout and text
 
+The same view code runs on both hosts. Expo uses Fabric and Yoga. [Plasma](../standalone/README.md#try-tour) uses [Blood layout](../standalone/layout/README.md) and asks the platform to measure text. Check long labels at narrow widths on both platforms. Plasma currently supports left-to-right layout.
+
 Views are flexbox, as in React Native. A `col` puts its children below each other, a `row` beside each other and centred. Numbers are points.
 
 ```blood
@@ -311,7 +313,7 @@ v.accessibility_label("News by email")
 
 Place `v.accessibility_label` immediately after a field or switch to give it a name for screen readers.
 
-A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard.
+A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
 
 `native.Field` has more:
 
@@ -495,7 +497,7 @@ v.stack("steps") { v =>
 
 `v.status_bar(.Light)` makes the clock and the battery at the top of the phone white, for a dark page, and `.Dark` makes them black. Without it they follow dark mode.
 
-The bar has the color of the page, or the one you give as `bar`. If the first thing in a screen is a scroll view or a list, the page slides under the bar on iOS, and from iOS 26 the bar is glass. `cmds.scroll_to` with `0.0` goes to the top of the page, just below the bar.
+The bar has the color of the page, or the one you give as `bar`. If the first thing in a screen is a scroll view or a list, the page slides under the bar on iOS, and from iOS 26 the bar is glass. Set `scroll_edge` (`.Auto`, `.Soft`, `.Hard`, or `.Hidden`) to adjust the iOS scroll-edge effect under the header, `blur` (`BlurEffect.UltraThinLight`, `.UltraThinDark`, and the other UIKit blur styles) for a material blur behind a clear or translucent bar, and `scheme` (`.Auto`, `.Light`, or `.Dark`) to match the bar's appearance to the app's theme. `cmds.scroll_to` with `0.0` goes to the top of the page, just below the bar.
 
 ## Tabs
 
@@ -594,7 +596,7 @@ Without choices, `cmds.ask` shows an "OK" that sends no message. Android has roo
 
 `cmds.announce` is said by a screen reader and shown nowhere. Use it for a change that people otherwise only see, like a row that is gone.
 
-`v.clock()` is the time on the phone, in its own time zone, with `year`, `month`, `day`, `hour`, `minute`, `second` and `weekday`. It is read when the screen is drawn, so use `v.every` for a clock that runs. `v.clock_at(ms)` does the same for a time you saved. In `on` there are `cmds.clock()`, and `cmds.time()` for the milliseconds to save.
+`v.clock()` is the time on the phone, in its own time zone, with `year`, `month`, `day`, `hour`, `minute`, `second` and `weekday`. It is read when the screen is drawn, so use `v.every` for a clock that runs. `v.clock_at(ms)` does the same for a time you saved, with the offset of that day: noon in July is still noon when it is shown in winter. In `on` there are `cmds.clock()`, and `cmds.time()` for the milliseconds to save.
 
 ```blood
 let now = v.clock()
@@ -720,6 +722,8 @@ services.add('heart', {
 
 The browser preview runs `index.js` too, but it can't load packages. Get those with `require` inside a function, as `examples/tour/index.js` does, and the rest of your modules works there.
 
+The optional `expo-calendar` package is used in [`examples/calendar`](../examples/calendar), which lists the events of one day and asks for access only there. Work out where a day begins and ends in a module of your own, in JavaScript, where the phone's time zone rules are known.
+
 Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone.
 
 ## Native views
@@ -823,7 +827,7 @@ A save waits for a moment, so that many in a row are written once. When the app 
 
 ## Tests
 
-[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values.
+[Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values. Pipe a copied trace into [replay](RECORDER.md#test-a-copied-trace) with `blood-native replay - --expect-text "Today"` to check the correct result.
 
 Tests run on your computer, in Blood, against the real view tree. `blood-native test` runs them.
 

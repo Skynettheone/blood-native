@@ -1,0 +1,63 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+source standalone/identity.sh
+out="$PWD/.build/standalone"
+platform="${PLASMA_IOS_PLATFORM:-iphonesimulator}"
+if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
+  [[ "$platform" = iphonesimulator && "${BLOOD_BUILD_ONLY:-0}" = 0 ]] || exit 2
+  out="$out-record"
+fi
+case "$platform" in
+  iphoneos)
+    out="$out/device"
+    target=arm64-apple-ios17.4
+    blood_target=ios-arm64
+    ;;
+  iphonesimulator)
+    target=arm64-apple-ios17.4-simulator
+    blood_target=ios-sim-arm64
+    ;;
+  *) exit 2 ;;
+esac
+sdk="$(xcrun --sdk "$platform" --show-sdk-path)"
+app="$out/Tour.app"
+mkdir -p "$out"
+rm -rf "$app"
+mkdir "$app"
+work="$out/project"
+standalone/prepare.sh "$work"
+(cd "$out/layout" && blood build layout --release --rt-prefix bnl --emit staticlib --target "$blood_target" -o "$out/liblayout.a")
+xcrun --sdk "$platform" clang -target "$target" -isysroot "$sdk" -O2 -c standalone/layout/adapter.c -o "$out/adapter.o"
+(cd "$work" && blood build bn_host --release --emit staticlib --target "$blood_target" -o "$out/libbloodapp.a")
+if [ -f "$app_dir/plasma.json" ]; then
+  python3 standalone/package.py ios "$app_dir" "$app"
+else
+  cp examples/tour/assets/{*.ttf,*.mp4,*.png,Anton-OFL.txt} "$app/"
+  cp standalone/ios/Info.plist "$app/"
+fi
+cp standalone/ios/identifier.plist "$out/identifier.plist"
+plutil -replace application-identifier -string "$ios_id" "$out/identifier.plist"
+if [ -n "$slug" ]; then
+  plutil -replace CFBundleIdentifier -string "$ios_id" "$app/Info.plist"
+  plutil -replace CFBundleName -string "$slug" "$app/Info.plist"
+  plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string "$scheme" "$app/Info.plist"
+fi
+link=()
+if [ "$platform" = iphonesimulator ]; then
+  link=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$out/identifier.plist")
+else
+  plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' "$app/Info.plist"
+  plutil -insert UIDeviceFamily -json '[1]' "$app/Info.plist"
+fi
+xcrun --sdk "$platform" swiftc -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h standalone/ios/*.swift "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
+if [ "$platform" = iphoneos ]; then
+  xcrun vtool -show-build "$app/Tour" | grep -E 'platform IOS$'
+  echo "Device build without provisioning or distribution signing: $app"
+  exit 0
+fi
+codesign --force --sign - "$app"
+if [ "${BLOOD_BUILD_ONLY:-0}" = 1 ]; then echo "$app"; exit 0; fi
+device="${1:-booted}"
+xcrun simctl install "$device" "$app"
+xcrun simctl launch --terminate-running-process "$device" "$ios_id"

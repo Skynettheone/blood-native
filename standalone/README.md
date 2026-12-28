@@ -1,0 +1,174 @@
+# Blood Native Plasma
+
+Run the same app on the iPhone simulator and an Android emulator. The compiler reads the app's Blood files directly. The two hosts call the same [Blood entry points](host/host.blood) and apply the resulting operations using [Blood layout](layout/README.md) and native views. No Node, JavaScript bundle, Metro, Expo, React Native or Gradle is needed for either build.
+
+Blood Native Plasma includes the native hosts and the local `plasma` command. Both ship as source in the Blood Native repository. Existing Expo apps keep their usual entry point.
+
+## Build without installing
+
+From the repository root, add the local tool to your current shell.
+
+```sh
+export PATH="$PWD/standalone:$PATH"
+plasma doctor ios
+plasma doctor android
+plasma build ios
+plasma build ios-sim
+plasma build android
+```
+
+The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
+
+## Create an app
+
+```sh
+plasma create firstapp
+plasma run ios firstapp "$IOS_UDID"
+plasma run android firstapp emulator-5580
+```
+
+Open `firstapp/src/main.blood` to edit the counter and run the command again. The name starts with a lowercase letter and accepts up to 40 lowercase letters and digits. The launcher refuses to overwrite an existing folder. Choose a unique name. The generated `plasma.name` sets the display name, the development ID `dev.bloodnative.plasma.firstapp` and the URL scheme `plasmafirstapp`. Two folders with the same name in this file target the same installation.
+
+## Try Tour
+
+Use Blood 0.0.25. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
+
+* **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
+* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Pass the emulator serial from `adb devices`.
+
+From the repository root, choose one of these commands.
+
+```sh
+plasma run ios
+plasma run android examples/tour emulator-5580
+```
+
+If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID"`. To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
+
+Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Unnamed apps use `plasmalocal-<hash>`. Regenerate development links that used `plasmalocal<hash>` before the separator was added. The app ID stays the same. Data from the old shared Tour container stays there and is not migrated.
+
+## App permissions and version
+
+New projects start with an empty `plasma.json`. This excludes Tour media and fonts, keeps Android internet and network status access, and disables six sensitive module groups. Existing projects without this file still use the Tour configuration. Add `{}` beside `plasma.name` to start with the minimal profile. Python 3 reads the file during the build.
+
+For example, the [voice app](voice/plasma.json) needs the microphone. A versioned build can use the following settings.
+
+```json
+{
+  "version": "1.0.0",
+  "build": 1,
+  "permissions": {
+    "microphone": "Record a memo when you tap Record."
+  }
+}
+```
+
+Use a short purpose for each of `camera`, `microphone`, `biometrics`, `location`, `motion` and `notifications` that the app uses. Rebuild after changes. The host returns 403 for calls to disabled modules except for `notifications.cancel` and `notifications.cancelAll`. When removing notification support, call `cancelAll` on the first launch after upgrading to clear pending Plasma reminders. This does not request permission. Disabling notifications alone leaves previous reminders in place until the app cancels them. Enabling a module still requires user consent where the operating system asks for it. This profile controls declarations and dispatch. The native code is still linked.
+
+Check the profile generator with `python3 standalone/tests/packaging.py`. Run `standalone/plasma run ios standalone/tests/permissions` or the Android equivalent. The fixture should show “Blocked 6 of 6” without prompting.
+
+To check cold launch and saved state, use Maestro on a dedicated simulator or emulator. Set `platform` to `ios` or `android` and `device` to its ID. This test clears the fixture’s data before starting. Run it in Bash from the repository root.
+
+```bash
+(
+  set -e
+  BLOOD_APP="$PWD/standalone/tests/permissions"
+  source standalone/identity.sh
+  standalone/plasma run "$platform" "$BLOOD_APP" "$device"
+  maestro --device "$device" test -e APP_ID="$ios_id" -e SCHEME="$scheme" "$BLOOD_APP/restore.yaml"
+)
+```
+
+Both platforms use the same ID for this fixture. The flow saves a value, stops the app and opens its URL. It checks the saved value, the URL and all six module refusals.
+
+These are development shells. See the [release checklist](../docs/PLASMA-READINESS.md). Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
+
+Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
+
+Try the [locked note example](unlock/README.md) to check biometric availability and request a local match.
+
+## Record a regression
+
+Use a simulator or emulator and a development app with a default State. The recorder runs a separate copy of the app. Normal Plasma builds omit this instrumentation. No edits to the app or npm manifest are needed.
+
+From the repo root, set `DEVICE` to the simulator UUID from `xcrun simctl list devices booted`. For Android, use `PLATFORM=android` and the emulator serial from `adb devices`. The last argument to record identifies the device. The argument before it names the text view to check.
+
+```sh
+PLATFORM=ios
+DEVICE="$IOS_UDID"
+APP=examples/counter
+plasma record "$PLATFORM" "$APP" screen/count "$DEVICE"
+```
+
+Tap More twice, then Less. Leave the app open. The next command reads the recording and checks that the counter shows 1. Replay runs on your computer with Node and Blood.
+
+```sh
+plasma trace "$PLATFORM" "$APP" "$DEVICE" |
+  node packages/blood-native/bin/blood-native.mjs replay - --project "$APP" \
+    --expect-text 1 --minimize --out "$APP/src/count_tests.blood"
+```
+
+Always supply the expected text. The trace leaves it blank. A mismatch exits 1 and writes the failing test. Fix the app and run `node packages/blood-native/bin/blood-native.mjs test --project "$APP"`. Pick a new output path for another recording.
+
+The recorder saves up to 64 supported actions in `plasma-debug-trace.json` inside the recorder app's BloodFiles folder. A new launch replaces the previous trace. Each project directory has a separate recorder app ID. Uninstall the Recorder app to clear its data. Check paths for sensitive IDs before sharing. Use deterministic fixtures for external data. Typed text, arbitrary drags, camera frames and network responses are outside the trace. See [supported interactions](../docs/RECORDER.md).
+
+## More native modules
+
+* [SQLite batches](tests/sqlite/README.md) commit related changes together and roll back on failure.
+* [Image transforms](tests/imageops/README.md) crop, resize, flip and rotate a photo selected with the system picker.
+* [Drafts and links](tests/compose/README.md) open mail, SMS, calendar and HTTPS handlers. People decide whether to send or save. The same guide covers plain text printing with system confirmation.
+* [UUIDs and digests](tests/crypto/README.md) use system libraries on each platform.
+
+## Verify
+
+```sh
+standalone/tests/create.sh
+standalone/voice/test.sh
+standalone/unlock/test.sh
+standalone/ios/tests/run.sh
+standalone/android/tests/services.sh emulator-5580
+standalone/android/tests/render/run.sh emulator-5580
+standalone/android/tests/device/run.sh emulator-5580
+standalone/ios/tests/device/run.sh
+standalone/tests/pickers/run.sh
+standalone/tests/compose/run.sh emulator-5580
+standalone/tests/imageops/run.sh emulator-5580 "$IOS_UDID"
+python3 standalone/android/tests/tour.py emulator-5580
+```
+
+The Android UI test requires Tour installed on an unlocked emulator at default font size with all menu items visible. It drives the foreground app, resets the example badge, and saves captures in .build/android/screens. It skips the camera to leave permission decisions to the tester. The service tests use their own package and remove it after testing.
+
+## Boundaries
+
+[Tour coverage](../docs/STANDALONE-COVERAGE.md) lists the gaps. The iOS host uses Swift and UIKit. The Android host uses Java, JNI and Android Views. Blood computes view frames. Native controls measure text and handle scrolling. The Liquid replacement runs a Blood wave simulation. The camera preview requires device testing. Android QR decoding passed a generated image test. A live lens and a physical QR code still need testing. Neither target implements all Expo services.
+
+[The iOS guide](ios/README.md) describes the call protocol. Both hosts support sqlite.execute and sqlite.batch with positional bindings. On Android use one SELECT, INSERT, UPDATE, DELETE, REPLACE, CREATE, DROP or ALTER per call. Comments, explicit transaction statements, PRAGMA, CTEs and database attachments are unsupported. Device storage is local to each app.
+
+Both hosts accept `speech.speak` with one string and `speech.stop` with no arguments. Success means the system queued the text. On Android, the first request starts TextToSpeech and waits up to ten seconds for initialization. Missing engines, rejected utterances and requests stopped during startup return 503. Empty text or text beyond the system length limit returns 400. The Android service tests use an injected voice so they run silently.
+
+## Try a change
+
+From the checkout, run `npm ci` once. With Blood 0.0.25 and the WebAssembly build tools on your path, run `standalone/plasma playground`. Open the printed loopback address. Click More in the counter, change the button label in the editor and press Command+Enter or Ctrl+Enter. The web preview reloads the compiled program and keeps compatible state. Download the last submitted source before stopping the server.
+
+The playground uses a temporary copy of Counter. It runs your local Blood compiler with your permissions. Only run trusted code. The browser uses the web host. To see native views, put your saved main.blood in a Plasma project's src directory and build that project.
+
+## Inspect a Plasma build
+
+Start the installed Tour on a simulator with profiling enabled. Replace UDID with the simulator identifier.
+
+```sh
+SIMCTL_CHILD_PLASMA_PROFILE=1 xcrun simctl launch --console --terminate-running-process UDID dev.bloodnative.tour.standalone
+```
+
+On an Android emulator, set the log level before opening Tour. Restore the old level and restart Tour when finished.
+
+```sh
+old=$(adb shell getprop log.tag.Plasma)
+adb shell setprop log.tag.Plasma DEBUG
+adb shell am start -S -n dev.bloodnative.tour/.MainActivity
+adb logcat -s Plasma:D
+adb shell "setprop log.tag.Plasma '$old'"
+adb shell am start -S -n dev.bloodnative.tour/.MainActivity
+```
+
+Start a Gallery transition or run the Benchmarks grid. A render starts a one-second sample. The host logs commit count, mean renderer time in milliseconds and display callbacks that saw at least one fresh commit per second (`updatedFPS`). Several commits can land on one tick. This excludes independent native drawing and does not measure GPU presentation. iOS reports resident memory and Android reports proportional set size, both in KiB. Compare memory within the same platform. Sampling adds work, so disable it for timing runs.

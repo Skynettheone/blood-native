@@ -33,10 +33,29 @@ test "a playing video goes on when a reload brings a new player" {
     assert t.screen.commands[sent + 1].ends_with("player.play []")
 }
 
-test "an app without the player says so" {
+test "a missing video module needs a rebuild" {
     let t = at_video()
     t.view_event(VIDEO, "onMissing", "{}")
     assert !t.has(VIDEO)
     assert t.text("nav/page/page/stage/missing").contains("expo-video")
+    assert !t.has("nav/page/page/stage/retry")
     assert !t.has("nav/page/page/play")
+}
+
+test "a failed player can be retried or reopened without stale controls" {
+    let t = at_video()
+    t.view_event(VIDEO, "onFirstFrameRender", "{}")
+    t.tap("nav/page/page/play")
+    t.view_event(VIDEO, "onMissing", "{\"retry\":true}")
+    assert !t.has("nav/page/page/play")
+    assert !t.app.state.playing
+    t.tap("nav/page/page/stage/retry")
+    assert t.has(VIDEO)
+    assert !t.has("nav/page/page/play")
+    t.view_event(VIDEO, "onMissing", "{\"retry\":true}")
+    t.back()
+    for i in 0..PAGES.len() { if PAGES[i] == "VIDEO" { t.tap("nav/home/page/$i") } }
+    assert t.has(VIDEO)
+    t.view_event(VIDEO, "onFirstFrameRender", "{}")
+    assert t.text("nav/page/page/play") == "Play"
 }
