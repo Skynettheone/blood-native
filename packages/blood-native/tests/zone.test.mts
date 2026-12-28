@@ -44,8 +44,9 @@ test('a change comes at the minute the clocks turn', (t) => {
   assert.equal(zoneChanges(0)[0].at, 0)
 })
 
-test('the app hears its time zone once, and again after the phone moves', (t) => {
-  live(t, 'Asia/Kolkata')
+function hearing(t: TestContext, zone: string) {
+  live(t, zone)
+  t.mock.timers.enable({ apis: ['Date'], now: NOW })
   const inputs: number[][] = []
   const engine = {
     kind: 'wasm' as const,
@@ -59,15 +60,35 @@ test('the app hears its time zone once, and again after the phone moves', (t) =>
   }
   const device = { android: false, write() {}, watch() {}, unwatch() {} }
   const host = new Host(1, engine as never, device as never, (error: Error) => { throw error })
+  t.after(() => host.stop())
   host.start()
-  host.redraw()
+  const redraw = () => {
+    host.redraw()
+    return inputs.at(-1)!
+  }
+  return { first: inputs[0], redraw }
+}
+
+test('the app hears its time zone once, and again after the phone moves', (t) => {
+  const { first, redraw } = hearing(t, 'Asia/Kolkata')
+  assert.deepEqual([first[0], first[1], first[2], first[4], first[5]], [330, 12, 1, 330, 1])
+  assert.deepEqual(redraw(), [330, 8])
   process.env.TZ = 'America/New_York'
-  host.redraw()
-  host.stop()
-  const [first, second, third] = inputs
-  assert.equal(first[0], 330)
-  assert.deepEqual([first[1], first[2], first[3], first[5]], [1, 12, 1, 330])
-  assert.deepEqual(second, [330, 8])
-  assert.deepEqual([third[1], third[2]], [8, 12])
-  assert.ok(third[3] > 20)
+  const moved = redraw()
+  assert.equal(moved[1], 12)
+  assert.ok(moved[2] > 20)
+  assert.equal(moved.length, 3 + moved[2] * 2 + 1)
+  assert.equal(moved.at(-1), 8)
+})
+
+test('a zone with the same offset today brings its own changes', (t) => {
+  const { redraw } = hearing(t, 'Europe/Berlin')
+  t.mock.timers.setTime(NOW + 5_000)
+  assert.deepEqual(redraw(), [60, 8])
+  process.env.TZ = 'Africa/Algiers'
+  t.mock.timers.setTime(NOW + 10_000)
+  const moved = redraw()
+  assert.deepEqual([moved[0], moved[1], moved[2], moved[4], moved[5]], [60, 12, 1, 60, 8])
+  t.mock.timers.setTime(NOW + 15_000)
+  assert.deepEqual(redraw(), [60, 8])
 })

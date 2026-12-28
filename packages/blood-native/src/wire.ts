@@ -68,6 +68,12 @@ export class Writer {
     this.words[2] = minutes
   }
 
+  moveFirst(from: number): void {
+    const moved = this.words.slice(from, this.length)
+    this.words.copyWithin(HEADER + moved.length, HEADER, from)
+    this.words.set(moved, HEADER)
+  }
+
   word(value: number): void {
     if (this.length === this.words.length) {
       const next = new Uint32Array(this.words.length * 2)

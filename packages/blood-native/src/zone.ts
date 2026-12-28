@@ -12,6 +12,8 @@ export interface Change {
 
 export const minutesAt = (time: number): number => -new Date(time).getTimezoneOffset()
 
+export const zoneName = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
+
 function turn(from: number, to: number): number {
   const before = minutesAt(from)
   while (to - from > MINUTE) {
