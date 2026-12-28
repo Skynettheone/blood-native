@@ -6,7 +6,9 @@ pub struct Spot { id: u64, row: u64, y: f32 }
 pub fn Runtime.spots<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>) -> Vec<Spot> {
     let out: Vec<Spot> = []
     for i in 0..r.view.scrolls.len() {
-        if r.view.scrolls[i].spot() is .Some(spot) { out.push(spot) }
+        let jump = r.view.scrolls[i].jump
+        let bar = if jump.on { jump.bar_offset } else { 0.0 }
+        if r.view.scrolls[i].spot() is .Some(spot) { out.push(Spot { y: spot.y - bar, ..spot }) }
     }
     out
 }
@@ -21,12 +23,23 @@ fn Runtime.go_back_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Run
     if i < r.view.scrolls.len() && r.view.scrolls[i].jump.on { r.scroll(goal, 0.0, asked) }
 }
 
+fn Runtime.own_bar<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, i: u64) -> f32 {
+    if r.view.scrolls[i].head == UNSET { r.bar_over(r.view.scrolls[i].id).now } else { 0.0 }
+}
+
+fn Runtime.returning<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, i: u64, goal: Goal) -> f32 {
+    let row = r.view.scrolls[i].jump.row
+    let to = r.view.scrolls[i].place(row) + r.view.scrolls[i].kept(row, goal.y)
+    std.f32.max(to + r.own_bar(i), 0.0)
+}
+
 fn Spot.goal(s: Spot) -> Goal { Goal { id: Id { bits: s.id }, row: s.row, y: s.y, animated: false, returns: true } }
 
-fn Scroll.inside(s: Scroll, row: u64, y: f32) -> f32 {
+fn Scroll.inside(s: Scroll, row: u64, y: f32) -> f32 { std.f32.max(s.kept(row, y), 0.0 - s.place(row)) }
+
+priv fn Scroll.kept(s: Scroll, row: u64, y: f32) -> f32 {
     let tall = s.tall(row)
-    let kept = if y < tall { y } else { std.f32.max(tall - 1.0, 0.0) }
-    std.f32.max(s.top + kept, 0.0 - s.place(row))
+    s.top + if y < tall { y } else { std.f32.max(tall - 1.0, 0.0) }
 }
 
 priv fn Scroll.tall(s: Scroll, row: u64) -> f32 { if s.row > 0.0 { s.row } else { s.heights.rows.height(row).to_f32() } }

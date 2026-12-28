@@ -655,7 +655,7 @@ priv fn Runtime.page_of<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runti
     r.view.scrolls.len()
 }
 
-priv fn Runtime.bar_over<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> BarHeight {
+fn Runtime.bar_over<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> BarHeight {
     let page = r.page_of(id)
     if page == r.view.scrolls.len() { return BarHeight {} }
     let head = r.view.scrolls[page].head

@@ -3,7 +3,7 @@ namespace native
 @derive(Copy, Eq)
 enum Around { Nothing, Bar, Tabs }
 
-enum SpotMsg { Far, Stay, Grow }
+enum SpotMsg { Far, FarBelow, NearBelow, TopBelow, Stay, Grow }
 
 struct SpotState { count: u64 = 10_000, row: f32 = 50.0, fixed: bool = true, plain: bool = false, top: f32 = 100.0, gap: f32 = 0.0, twin: bool = false, key: str = "rows", around: Around = .Nothing }
 
@@ -33,6 +33,9 @@ priv fn draw_spot(s: SpotState, mut v: View<SpotMsg>) {
 priv fn on_spot(mut s: SpotState, move msg: SpotMsg, mut cmds: Cmds<SpotMsg>) {
     match move msg {
         .Far => { cmds.scroll_to_row("rows", 5000) }
+        .FarBelow => { cmds.scroll_to_row("nav/page/rows", 5000) }
+        .NearBelow => { cmds.scroll_to_row("nav/page/rows", 1) }
+        .TopBelow => { cmds.scroll_to_row("nav/page/rows", 0) }
         .Grow => { s.count = 10 }
         .Stay => ()
     }
@@ -43,6 +46,12 @@ priv fn spot_test(move state: SpotState, platform: Platform) -> Test<SpotState, 
 }
 
 priv fn reopened(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: Platform) -> Test<SpotState, SpotMsg> {
+    let next = restarted(t, move state, platform)
+    next.feed(Wire {})
+    next
+}
+
+priv fn restarted(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: Platform) -> Test<SpotState, SpotMsg> {
     let spots = std.json.decode<Vec<Spot>>(std.json.encode(t.app.spots())) catch { _ => [] }
     let next = Test<SpotState, SpotMsg> { app: Runtime.new<SpotState, SpotMsg>(SpotState {}), draw: draw_spot, on: on_spot, screen: Mirror {} }
     next.app.load(move state)
@@ -50,7 +59,7 @@ priv fn reopened(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: P
     let w = Wire {}
     w.word(EV_START)
     Env { platform }.write(mut w)
-    next.feed(w)
+    next.step(w)
     next
 }
 
@@ -98,6 +107,56 @@ test "a page under a bar and a tab return to the same offset" {
             }
         }
     }
+}
+
+test "a page returns to the same offset when its bar is measured first" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.scroll_to(path, 250_020.0)
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    assert next.screen.commands.is_empty()
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,250020.0,false]"
+}
+
+test "a reload during a jump leaves the row below the bar" {
+    let path = "nav/page/rows"
+    for early in [true, false] {
+        let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+        t.bar_height("nav/page", 116.0)
+        t.app.dispatch(.FarBelow, on_spot)
+        t.feed(Wire {})
+        assert sent_to(t, path) == "[0.0,249884.0,true]"
+        if early { t.bar_height("nav/page", 64.0) }
+        let once = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+        if early { once.bar_height("nav/page", 116.0) }
+        once.feed(Wire {})
+        once.settle()
+        assert sent_to(once, path) == "[0.0,249884.0,false]"
+        if !early { once.bar_height("nav/page", 116.0) }
+        once.settle()
+        assert once.screen.commands.len() == 1
+        let twice = reopened(once, SpotState { around: .Bar, fixed: false }, .Ios)
+        twice.settle()
+        assert sent_to(twice, path) == "[0.0,249884.0,false]"
+    }
+}
+
+test "a reload during a jump to a row near the top leaves it below the bar" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.scroll_to(path, 10_000.0)
+    t.app.dispatch(.NearBelow, on_spot)
+    t.feed(Wire {})
+    assert sent_to(t, path) == "[0.0,-66.0,true]"
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,-66.0,false]"
+    assert next.prop(path, "scrollToOverflowEnabled") == "true"
 }
 
 test "a page in a tab counts from below the top of the phone" {
@@ -295,4 +354,32 @@ test "an explicit scroll replaces the pending return for its list" {
     for command in next.app.pending { assert !(command is .Return) }
     next.settle()
     assert next.has("rows/5000")
+}
+
+test "returning to the first row preserves the expanded bar after it collapsed" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.scroll_to(path, 10_000.0)
+    t.bar_height("nav/page", 64.0)
+    t.app.dispatch(.TopBelow, on_spot)
+    t.feed(Wire {})
+    assert sent_to(t, path) == "[0.0,-116.0,true]"
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,-116.0,false]"
+}
+
+test "a reload before the feed measures its rows accounts for the bar" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.app.dispatch(.FarBelow, on_spot)
+    t.step(Wire {})
+    assert !t.app.pending.is_empty()
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,249884.0,false]"
 }
