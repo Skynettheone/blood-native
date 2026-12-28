@@ -88,3 +88,13 @@ Call this from a message handler after a deliberate copy action. Paste the resul
 Invalid goals or a malformed active prefix return an empty string. Paths accept 1 through 160 ASCII letters, digits, dots, slashes, underscores or hyphens. Assertion text allows up to 240 UTF-8 bytes. It excludes ASCII controls below 32, dollar signs and Unicode line and paragraph separators.
 
 Paths and assertions are visible in the trace. Use fixed labels and synthetic data. Never put credentials, names, user input or identifying paths into the recorder. A JSON state snapshot can also include the rewound steps. Clear the recorder before saving or sharing such a snapshot.
+
+## Find implicit states in a recording
+
+In a Blood test, call `t.machine(State {}, log, label)` with the initial state and a function that gives each state a short name. For a sign-in form, the function might return `"editing"`, `"sending"` or `"signed in"`. Keep personal data out of labels.
+
+The test runs the actions up to `log.cursor` on a fresh copy of the app in the same environment. It leaves `t` alone. An invalid recording or a step that cannot replay returns `.None`.
+
+In `.Some(machine)`, `states[0]` is the initial label. Each edge records the indices `start` and `end`, the recorded `step` and how many times it happened (`hits`). An action that stays in the same state counts too.
+
+If tapping Send from "editing" sometimes stays there and sometimes starts "sending", `machine.ambiguous` is true. Try splitting "editing" into "valid" and "invalid" and replay the same recording. The graph covers only the transitions in that recording. See the [test on both platforms](../blood/native/machine_tests.blood).
