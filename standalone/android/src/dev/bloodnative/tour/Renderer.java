@@ -389,12 +389,16 @@ final class Renderer {
         return box;
     }
 
+    private int topInset() {
+        return root.getRootWindowInsets() == null ? 0 : root.getRootWindowInsets().getSystemWindowInsetTop();
+    }
+
     private int bottomInset() {
         return root.getRootWindowInsets() == null ? 0 : Math.round(root.getRootWindowInsets().getSystemWindowInsetBottom()/density);
     }
 
     private void header(FrameLayout container,Node n,Node header,long box,boolean sheet) {
-        int inset = root.getRootWindowInsets() == null || sheet ? 0 : root.getRootWindowInsets().getSystemWindowInsetTop();
+        int inset = sheet ? 0 : topInset();
         if (sheet) {
             JSONArray stops = (JSONArray)n.props.get("sheetAllowedDetents");
             double size = stops == null ? 1 : stops.optDouble(0,1);
@@ -481,10 +485,11 @@ final class Renderer {
         frames.remove(id);
     }
 
-    private int renderedWidth = -1, renderedHeight = -1;
+    private int renderedWidth = -1, renderedHeight = -1, renderedTop, renderedBottom;
 
     private boolean repaint(List<Node> changes) {
-        if (changes == null || changes.isEmpty() || root.getWidth() != renderedWidth || root.getHeight() != renderedHeight) return false;
+        if (changes == null || changes.isEmpty() || root.getWidth() != renderedWidth || root.getHeight() != renderedHeight ||
+            topInset() != renderedTop || bottomInset() != renderedBottom) return false;
         for (Node n : changes) {
             if (live.get(n.id) != n || views.get(n.id).getClass() != FrameLayout.class ||
                 n.props.containsKey("experimental_backgroundImage")) return false;
@@ -514,6 +519,8 @@ final class Renderer {
                         place(n);
                         renderedWidth = root.getWidth();
                         renderedHeight = root.getHeight();
+                        renderedTop = topInset();
+                        renderedBottom = bottomInset();
                     }
                     else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {

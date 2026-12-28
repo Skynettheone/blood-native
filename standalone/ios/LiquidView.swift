@@ -60,7 +60,7 @@ final class LiquidView: UIView {
     }
 
     @objc private func tick() {
-        let x = finger.map { Float($0.x / max(1, bounds.width)) * Float(samples - 1) } ?? -1
+        let x = finger.map { Float(min(1, max(0, $0.x / max(1, bounds.width)))) * Float(samples - 1) } ?? -1
         let pull = Float((finger?.y ?? baseline) - baseline)
         let result = field.withUnsafeMutableBufferPointer { buffer in
             bn_wave(buffer.baseAddress, buffer.count, x, pull)
