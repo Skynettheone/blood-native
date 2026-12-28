@@ -170,7 +170,9 @@ test('a changed Android contract names the view and the prop', async () => {
   assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val active: Boolean = false,\n  val checked'), [`${button} the SDK no longer declares the prop selected`])
   assert.deepEqual(problems(/val enabled(?=: Boolean = true,\s+val colors: SegmentedButtonColors)/, 'val disabled'), [`${button} the SDK no longer declares the prop enabled`])
   assert.deepEqual(problems(/val enabled: Boolean = true(?=,\s+val colors: SegmentedButtonColors)/, 'val note: String = ")",\n  val enabled: Boolean'), [`${button} the SDK requires the prop enabled, which Blood omits`])
-  assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val selected: Boolean = false,\n  @Suppress("unused") val required: String,\n  val checked'), [`${button} the SDK requires the prop required, which Blood omits`])
+  for (const before of ['@Suppress("unused")', '@kotlin.Suppress("unused")', "val marker: Int = ')'.code,"]) {
+    assert.deepEqual(problems('val selected: Boolean = false,\n  val checked', 'val selected: Boolean = false,\n  ' + before + ' val required: String,\n  val checked'), [`${button} the SDK requires the prop required, which Blood omits`])
+  }
   assert.deepEqual(problems(/(?<=<SegmentedButtonProps>\("SegmentedButtonView"\) \{\s+)val onButtonPressed by Event<Unit>\(\)/, ''), [`${button} the SDK no longer declares the event onButtonPressed`])
   assert.deepEqual(problems('("SegmentedButtonView")', '("ToggleView")'), [`${button} the SDK no longer registers this view`])
   assert.throws(() => problems('data class SegmentedButtonProps', 'data class ButtonishProps'), /0 matches for data class SegmentedButtonProps/)

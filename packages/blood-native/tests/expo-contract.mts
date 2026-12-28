@@ -103,9 +103,9 @@ function kotlin(source: string, view: string): Declared | null {
 
 function kotlinProps(source: string, name: string): Declared['props'] {
   const body = enclosed(source, only(source, `data class ${name}(?=\\s*\\()`), '(', ')')
-  const lines = body.split(/,(?=\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:override\s+)?va[lr]\s)/)
+  const lines = body.split(/,(?=\s*(?:@\w+(?:\.\w+)*(?:\([^)]*\))?\s+)*(?:override\s+)?va[lr]\s)/)
   return new Map(lines.map((line) => {
-    const field = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:override\s+)?val\s+(\w+)\s*:\s*([^=]+?)\s*(=[\s\S]*)?$/.exec(line)
+    const field = /^\s*(?:@\w+(?:\.\w+)*(?:\([^)]*\))?\s+)*(?:override\s+)?val\s+(\w+)\s*:\s*([^=]+?)\s*(=[\s\S]*)?$/.exec(line)
     if (!field) throw new Error(`Cannot read ${name}: ${line.trim()}`)
     const [, prop, written, fallback] = field
     const type = written.replace(/^MutableState<(.*)>$/, '$1')
@@ -120,7 +120,7 @@ function only(source: string, pattern: string): RegExpExecArray {
 }
 
 function enclosed(source: string, head: RegExpExecArray, open: string, close: string): string {
-  const code = source.replace(/"(?:\\.|[^"\\\n])*"/g, (text) => ' '.repeat(text.length))
+  const code = source.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'/g, (text) => ' '.repeat(text.length))
   const start = code.indexOf(open, head.index + head[0].length)
   let depth = 0
   for (let at = start; start >= 0 && at < code.length; at++) {
