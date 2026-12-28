@@ -464,7 +464,8 @@ export class DomFabric {
     const { props } = node
     element.className = `bn-header${props.largeTitle ? ' bn-large' : ''}`
     element.style.cssText = `height:${this.shape.top + BAR}px;padding-top:${this.shape.top}px;display:${props.hidden ? 'none' : 'flex'}`
-    if (props.backgroundColor !== undefined) element.style.background = color(props.backgroundColor)
+    element.style.colorScheme = props.userInterfaceStyle === 'light' || props.userInterfaceStyle === 'dark' ? props.userInterfaceStyle : ''
+    if (props.backgroundColor !== undefined && (props.backgroundColor !== 0 || !props.largeTitle)) element.style.background = color(props.backgroundColor)
     const title = document.createElement('div')
     title.className = 'bn-title'
     title.textContent = props.title ?? ''

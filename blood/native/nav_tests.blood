@@ -570,6 +570,60 @@ priv fn draw_drag_in_sheet(s: SheetPressState, mut v: View<SheetPressMsg>) {
     }
 }
 
+@derive(Eq)
+struct HeaderOpts {
+    look: Presentation = .Push
+    blur: BlurEffect = .None
+    edge: ScrollEdge = .Auto
+    scheme: ColorScheme = .Auto
+}
+
+priv fn draw_header_opts(s: HeaderOpts, mut v: View<NavMsg>) {
+    v.stack("nav") { v =>
+        v.screen("page", Screen { title: "Explore", large_title: true, presentation: s.look, blur: s.blur, scroll_edge: s.edge, scheme: s.scheme, background: rgb(0xF3F4F6) }) { v =>
+            v.scroll("scroll", Style {}) { v => v.text("hi", "Hi", Style {}) }
+        }
+    }
+}
+
+priv fn on_header_opts(mut _: HeaderOpts, move _: NavMsg, mut _: Cmds<NavMsg>) {}
+
+test "a screen can configure scroll edge, header blur and color scheme on iOS" {
+    let t = Test.open_in<HeaderOpts, NavMsg>(HeaderOpts {}, Env { os: 18 }, draw_header_opts, on_header_opts)
+    assert t.prop("nav/page", "topScrollEdgeEffect") == "automatic"
+    assert t.prop("nav/page/~header", "blurEffect") == "none"
+    assert t.prop("nav/page/~header", "userInterfaceStyle") == "unspecified"
+    assert t.prop("nav/page/~header", "backgroundColor") == "#${rgb(0xF3F4F6).argb}"
+
+    t.app.state.edge = .Soft
+    t.app.state.blur = .UltraThinDark
+    t.app.state.scheme = .Dark
+    t.step(Wire { words: [EV_REDRAW] })
+    assert t.prop("nav/page", "topScrollEdgeEffect") == "soft"
+    assert t.prop("nav/page/~header", "blurEffect") == "systemUltraThinMaterialDark"
+    assert t.prop("nav/page/~header", "userInterfaceStyle") == "dark"
+    assert t.prop("nav/page/~header", "backgroundColor") == "#0"
+
+    t.app.state.edge = .Auto
+    t.app.state.blur = .None
+    t.app.state.scheme = .Light
+    t.step(Wire { words: [EV_REDRAW] })
+    assert t.prop("nav/page", "topScrollEdgeEffect") == "automatic"
+    assert t.prop("nav/page/~header", "blurEffect") == "none"
+    assert t.prop("nav/page/~header", "userInterfaceStyle") == "light"
+    assert t.prop("nav/page/~header", "backgroundColor") == "#${rgb(0xF3F4F6).argb}"
+
+    let modal = Test.open_in<HeaderOpts, NavMsg>(HeaderOpts { look: .Modal, edge: .Soft, blur: .UltraThinLight, scheme: .Light }, Env { os: 26 }, draw_header_opts, on_header_opts)
+    assert modal.prop("nav/page/~screen", "topScrollEdgeEffect") == "soft"
+    assert modal.prop("nav/page/~header", "blurEffect") == "systemUltraThinMaterialLight"
+    assert modal.prop("nav/page/~header", "userInterfaceStyle") == "light"
+
+    let android = Test.open_in<HeaderOpts, NavMsg>(HeaderOpts { edge: .Soft, blur: .UltraThinDark, scheme: .Dark }, Env { platform: .Android }, draw_header_opts, on_header_opts)
+    assert android.prop("nav/page", "topScrollEdgeEffect") == ""
+    assert android.prop("nav/page/~header", "blurEffect") == ""
+    assert android.prop("nav/page/~header", "userInterfaceStyle") == ""
+}
+
 test "a drag in a sheet ignores a press on the outer container" {
     for platform in [Platform.Ios, .Android, .Web] {
         let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState {}, Env { platform }, draw_drag_in_sheet, on_sheet_press)

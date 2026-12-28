@@ -40,7 +40,7 @@ const groups: Record<string, Record<string, string>> = {
     bbWidth bbHeight minX minY vbWidth vbHeight align meetOrSlice d cx cy r x y rx ry x1 y1 x2 y2
     fill fillOpacity fillRule stroke strokeOpacity strokeWidth strokeLinecap strokeLinejoin strokeMiterlimit propList
     navStateRequest rejectStaleNavStateUpdates tabBarTintColor screenKey isTitleUndefined badgeValue iconType iconResourceName iconImageSource
-    iconImageRenderingMode imageIconResource specialEffects standardAppearance scrollEdgeAppearance nativeContainerBackgroundColor colorScheme tabBarRespectsIMEInsets maintainVisibleContentPosition fullScreenSwipeEnabled shouldNotifyLoadEvents accessibilityValue
+    iconImageRenderingMode imageIconResource specialEffects standardAppearance scrollEdgeAppearance nativeContainerBackgroundColor colorScheme tabBarRespectsIMEInsets maintainVisibleContentPosition fullScreenSwipeEnabled shouldNotifyLoadEvents topScrollEdgeEffect userInterfaceStyle accessibilityValue
     accessibilityActions onAccessibilityAction`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
   E: Object.fromEntries(`topTouchStart topTouchMove topTouchEnd topTouchCancel topScroll topScrollBeginDrag topScrollEndDrag topMomentumScrollEnd
@@ -57,7 +57,7 @@ const groups: Record<string, Record<string, string>> = {
     ui-monospace ui-serif ui-rounded monospace serif SystemCondensed sans-serif-condensed box-none box-only push modal formSheet transparentModal fullScreenModal
     fade slide_from_right slide_from_bottom flip simple_push while-editing dark light username password oneTimeCode
     fast Normal pageSheet minimal slide_from_left
-    sfSymbol template inherit newPassword email_content email password-new sms-otp tab radio progressbar`
+    sfSymbol template inherit soft hard unspecified extraLight regular prominent systemUltraThinMaterial systemThinMaterial systemMaterial systemThickMaterial systemChromeMaterial systemUltraThinMaterialLight systemThinMaterialLight systemMaterialLight systemThickMaterialLight systemChromeMaterialLight systemUltraThinMaterialDark systemThinMaterialDark systemMaterialDark systemThickMaterialDark systemChromeMaterialDark newPassword email_content email password-new sms-otp tab radio progressbar`
     .split(/\s+/).map((name) => [(/^\d/.test(name) ? 'W' : '') + name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toUpperCase(), ROLES[name] ?? name])),
   C: Object.fromEntries(`focus blur setTextAndSelection scrollTo scrollToEnd setValue setNativeValue setNativeRefreshing setRefreshing flashScrollIndicators`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
