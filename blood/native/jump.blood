@@ -99,7 +99,7 @@ fn Runtime.scroll<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime
     let late = r.env.platform is .Android && r.view.scrolls[i].slipped()
     if animated && (jump.far || late) { r.command(goal.id, C_SCROLL_TO, "[$x,$from,false]") }
     r.command(goal.id, C_SCROLL_TO, "[$x,$to,$animated]")
-    let bar = if goal.returns { 0.0 } else { r.own_bar(i) }
+    let bar = if goal.returns || r.view.scrolls[i].head != UNSET { 0.0 } else { jump.to - to }
     r.view.scrolls[i].jump.issued_bar = bar
     r.view.scrolls[i].jump.on = jump.rest != r.view.scrolls[i].y
     r.view.scrolls[i].jump.rest = std.f32.min(to, jump.rest)

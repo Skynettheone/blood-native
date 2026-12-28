@@ -3,7 +3,7 @@ namespace native
 @derive(Copy, Eq)
 enum Around { Nothing, Bar, Tabs }
 
-enum SpotMsg { Far, FarBelow, NearBelow, Stay, Grow }
+enum SpotMsg { Far, FarBelow, NearBelow, TopBelow, Stay, Grow }
 
 struct SpotState { count: u64 = 10_000, row: f32 = 50.0, fixed: bool = true, plain: bool = false, top: f32 = 100.0, gap: f32 = 0.0, twin: bool = false, key: str = "rows", around: Around = .Nothing }
 
@@ -35,6 +35,7 @@ priv fn on_spot(mut s: SpotState, move msg: SpotMsg, mut cmds: Cmds<SpotMsg>) {
         .Far => { cmds.scroll_to_row("rows", 5000) }
         .FarBelow => { cmds.scroll_to_row("nav/page/rows", 5000) }
         .NearBelow => { cmds.scroll_to_row("nav/page/rows", 1) }
+        .TopBelow => { cmds.scroll_to_row("nav/page/rows", 0) }
         .Grow => { s.count = 10 }
         .Stay => ()
     }
@@ -353,4 +354,19 @@ test "an explicit scroll replaces the pending return for its list" {
     for command in next.app.pending { assert !(command is .Return) }
     next.settle()
     assert next.has("rows/5000")
+}
+
+test "returning to the first row preserves the expanded bar after it collapsed" {
+    let path = "nav/page/rows"
+    let t = spot_test(SpotState { around: .Bar, fixed: false }, .Ios)
+    t.bar_height("nav/page", 116.0)
+    t.scroll_to(path, 10_000.0)
+    t.bar_height("nav/page", 64.0)
+    t.app.dispatch(.TopBelow, on_spot)
+    t.feed(Wire {})
+    assert sent_to(t, path) == "[0.0,-116.0,true]"
+    let next = restarted(t, SpotState { around: .Bar, fixed: false }, .Ios)
+    next.bar_height("nav/page", 116.0)
+    next.settle()
+    assert sent_to(next, path) == "[0.0,-116.0,false]"
 }
