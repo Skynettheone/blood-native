@@ -193,6 +193,7 @@ export class Host {
       } while ((this.queued || !this.input.empty) && !this.stopped)
     } catch (error) {
       this.input.clear()
+      this.zone.minutes = NaN
       this.fail(error as Error)
     } finally {
       this.running = false

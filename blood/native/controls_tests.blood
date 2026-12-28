@@ -841,6 +841,14 @@ test "a saved time has the offset of its own day" {
     assert t.text("2") == "6/15 6:30"
 }
 
+test "a time a whole year before the list has its first offset" {
+    let first: i64 = 1_743_296_400_000
+    let t = Test.open<Diary, DiaryMsg>(Diary { saved: [first, first - 31_556_952_000] }, draw_diary, on_diary)
+    t.set_zone([ZoneChange { at: first, minutes: 180 }, ZoneChange { at: first + 60_000, minutes: 120 }])
+    assert t.text("0") == "3/30 4:0"
+    assert t.text("1") == "3/29 22:10"
+}
+
 priv fn draw_sides(_: Form, mut v: View<FormMsg>) {
     v.list("own", 3, 50.0, Style { padding: 1.0, padding_x: 2.0, padding_left: 20.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }
     v.list("one", 3, 50.0, Style { padding_x: 2.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }

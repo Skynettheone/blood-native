@@ -225,6 +225,7 @@ pub fn Test.set_zone<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test
     w.word(EV_ZONE)
     w.word(zone.len().to_u32())
     for change in zone {
+        assert change.at >= 0 && change.at % 1000 == 0
         w.word((change.at / 1000).to_u32())
         w.word(word_of(change.minutes))
     }

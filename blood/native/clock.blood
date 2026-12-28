@@ -27,7 +27,7 @@ priv const YEAR: i64 = 31_556_952_000
 fn zone_minutes(zone: Vec<ZoneChange>, ms: i64, unknown: i64) -> i64 {
     if zone.is_empty() { return unknown }
     let time = ms
-    if time < zone[0].at { time += ((zone[0].at - time) / YEAR + 1) * YEAR }
+    if time < zone[0].at { time += ((zone[0].at - time - 1) / YEAR + 1) * YEAR }
     let minutes = zone[0].minutes
     for change in zone {
         if change.at <= time { minutes = change.minutes }

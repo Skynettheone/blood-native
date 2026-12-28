@@ -48,9 +48,11 @@ function hearing(t: TestContext, zone: string) {
   live(t, zone)
   t.mock.timers.enable({ apis: ['Date'], now: NOW })
   const inputs: number[][] = []
+  let broken = false
   const engine = {
     kind: 'wasm' as const,
     step(input: { words: Uint32Array; length: number }) {
+      if (broken) throw new Error('broken')
       inputs.push([...input.words.slice(2, input.length)])
       return new Output(0)
     },
@@ -59,15 +61,27 @@ function hearing(t: TestContext, zone: string) {
     close() {},
   }
   const device = { android: false, write() {}, watch() {}, unwatch() {} }
-  const host = new Host(1, engine as never, device as never, (error: Error) => { throw error })
+  const host = new Host(1, engine as never, device as never, (error: Error) => assert.equal(error.message, 'broken'))
   t.after(() => host.stop())
   host.start()
   const redraw = () => {
     host.redraw()
     return inputs.at(-1)!
   }
-  return { first: inputs[0], redraw }
+  const fail = () => {
+    broken = true
+    host.redraw()
+    broken = false
+  }
+  return { first: inputs[0], redraw, fail }
 }
+
+test('three weeks of summer time in one autumn are not missed', (t) => {
+  live(t, 'Africa/Cairo')
+  const changes = zoneChanges(Date.UTC(2019, 0, 1))
+  assert.ok(changes.some(({ at, minutes }) => at === Date.UTC(2010, 8, 9, 22) && minutes === 180))
+  assert.ok(changes.some(({ at, minutes }) => at === Date.UTC(2010, 8, 30, 21) && minutes === 120))
+})
 
 test('the app hears its time zone once, and again after the phone moves', (t) => {
   const { first, redraw } = hearing(t, 'Asia/Kolkata')
@@ -90,5 +104,14 @@ test('a zone with the same offset today brings its own changes', (t) => {
   const moved = redraw()
   assert.deepEqual([moved[0], moved[1], moved[2], moved[4], moved[5]], [60, 12, 1, 60, 8])
   t.mock.timers.setTime(NOW + 15_000)
+  assert.deepEqual(redraw(), [60, 8])
+})
+
+test('a zone that got lost in a failed step is sent again', (t) => {
+  const { redraw, fail } = hearing(t, 'Asia/Kolkata')
+  process.env.TZ = 'Africa/Algiers'
+  fail()
+  const next = redraw()
+  assert.deepEqual([next[0], next[1], next[2], next[4], next[5]], [60, 12, 1, 60, 8])
   assert.deepEqual(redraw(), [60, 8])
 })

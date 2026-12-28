@@ -3,7 +3,7 @@ import type { Writer } from './wire'
 const MINUTE = 60_000
 const DAY = 1440 * MINUTE
 const YEAR = 365.2425 * DAY
-const LOOK = 28 * DAY
+const LOOK = 14 * DAY
 
 export interface Change {
   at: number
