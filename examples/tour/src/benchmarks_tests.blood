@@ -1,0 +1,35 @@
+namespace app
+
+test "local grid counts each update, stops on leave and returns to recorded results" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+        t.reply("fonts", 200, "")
+        t.open_link("tour://benchmarks")
+        let page = "nav/page/page"
+        t.tap("$page/options/2")
+        t.tap("$page/local")
+        assert !t.has("$page/result2")
+        t.tap("$page/sizes/small")
+        assert t.has("$page/grid/9/9")
+        assert !t.has("$page/grid/10/10")
+        t.wait(32.0)
+        assert !t.has("$page/duration")
+        t.wait(1.0)
+        assert t.text("$page/duration") == "32 ms total"
+        t.tap("$page/sizes/large")
+        assert t.has("$page/grid/19/19")
+        t.wait(10.0)
+        t.leave()
+        t.wait(100.0)
+        assert !t.has("$page/duration")
+        assert t.has("$page/sizes/small")
+        t.tap("$page/recorded")
+        assert t.has("$page/result2")
+        t.tap("$page/local")
+        t.tap("$page/sizes/large")
+        t.back()
+        t.wait(100.0)
+        t.open_link("tour://benchmarks")
+        assert t.has("$page/result0")
+    }
+}

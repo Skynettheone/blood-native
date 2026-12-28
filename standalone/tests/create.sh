@@ -33,3 +33,34 @@ for entry in build run; do
   if "$tmp/standalone/$entry" ios "$tmp/not-an-app" 2>/dev/null; then exit 1; fi
 done
 echo "Passed creation, validation, app identity and Tour defaults"
+mkdir -p "$tmp/standalone/android"
+cp "$root/standalone/"{plasma,identity.sh,record,prepare.sh} "$tmp/standalone/"
+mkdir -p "$tmp/blood" "$tmp/examples"
+cp -R "$root/standalone/"{recording,layout,host} "$tmp/standalone/"
+cp -R "$root/blood/native" "$tmp/blood/"
+mkdir -p "$tmp/examples/counter"
+cp -R "$root/examples/counter/src" "$tmp/examples/counter/"
+cd "$tmp"
+if standalone/plasma record android examples/counter screen/count physical-device 2>/dev/null; then exit 1; fi
+if standalone/plasma record ios examples/counter 'bad"path' booted 2>/dev/null; then exit 1; fi
+export BLOOD_APP="$PWD/examples/counter"
+export PLASMA_TRACE_PATH=screen/count
+source standalone/identity.sh
+counter="$ios_id"
+(
+  BLOOD_APP="$PWD/examples/tour"
+  source standalone/identity.sh
+  test "$counter" != "$ios_id"
+)
+for folder in standalone android; do
+  work="$PWD/.build/$folder-record/project"
+  standalone/prepare.sh "$work"
+  grep -q 'screen/count' "$work/.blood-native/native/debug_trace.blood"
+  grep -q 'v.record_interactions()' "$work/.blood-native/host/host.blood"
+  diff -r "$BLOOD_APP/src" "$work/src"
+  work="$PWD/.build/$folder/project"
+  standalone/prepare.sh "$work"
+  test ! -e "$work/.blood-native/native/debug_trace.blood"
+  cmp standalone/host/host.blood "$work/.blood-native/host/host.blood"
+done
+echo 'Passed recorder isolation and clean normal builds'

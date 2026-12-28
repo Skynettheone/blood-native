@@ -12,3 +12,10 @@ if [ -f "${BLOOD_APP:-examples/tour}/plasma.name" ]; then
   ios_id="dev.bloodnative.plasma.$slug"
   android_id="$ios_id"
 fi
+if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
+  slug=Recorder
+  suffix="$(printf '%s' "$BLOOD_APP" | cksum | awk '{print $1}')"
+  scheme="plasmarecorder$suffix"
+  ios_id="dev.bloodnative.recorder.debug$suffix"
+  android_id="$ios_id"
+fi

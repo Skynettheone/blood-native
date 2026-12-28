@@ -574,19 +574,23 @@ fn Test.tab_moved<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S,
 }
 
 pub fn Test.pull<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) {
+    assert t.try_pull(path)
+}
+
+priv fn Test.try_pull<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) -> bool {
     let from = Id.of(path)
     if t.slot(path) != NONE && t.app.view.tree.nodes[t.app.view.tree.find(from).to_u64()].signal != NONE {
         t.event(path, E_REFRESH)
-        return
+        return true
     }
     for i in 0..t.app.view.tree.nodes.len() {
         if t.app.view.tree.nodes[i].view == V_REFRESH && t.app.view.tree.inside(i.to_u32(), from) {
             let slot = t.app.view.tree.nodes[i].slot
             t.signal(slot, E_REFRESH)
-            return
+            return true
         }
     }
-    assert false
+    false
 }
 
 pub fn Test.back<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>) {
@@ -823,4 +827,34 @@ pub fn Test.sketch<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Ms
     let out = ""
     t.screen.sketch(t.screen.root, mut out)
     out
+}
+
+pub fn Test.travel<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, move initial: S, r: Recorder) -> bool {
+    if !r.valid_prefix() { return false }
+    let next = Test.open_in<S, Msg>(move initial, t.app.env, t.draw, t.on)
+    for i in 0..r.cursor {
+        if !next.play_recorded(r.steps[i]) { return false }
+    }
+    t = move next
+    true
+}
+
+priv fn Test.play_recorded<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, step: Recorded) -> bool {
+    match step {
+        .Tap(p) => { if !t.has(p) { return false }; t.tap(p) }
+        .Press(p) => { if !t.has(p) { return false }; t.press(p) }
+        .Release(p) => { t.release(p) }
+        .Cancel(p) => { if !t.has(p) { return false }; t.cancel(p) }
+        .Pull(p) => { return t.try_pull(p) }
+        .SwipeBack(p) => { if !t.has(p) { return false }; t.swipe_back(p) }
+        .OpenTab(p) => { if !t.has(p) { return false }; t.open_tab(p) }
+        .Focus(p) => { if !t.has(p) { return false }; t.focus(p) }
+        .Blur(p) => { if !t.has(p) { return false }; t.blur(p) }
+        .Wait(ms) => { t.wait(ms.to_f32()) }
+        .Back => { t.back() }
+        .Leave => { t.leave() }
+        .ComeBack => { t.come_back() }
+        .Settle => { t.settle() }
+    }
+    t.press_problem.is_empty()
 }

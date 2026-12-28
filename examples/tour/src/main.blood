@@ -4,9 +4,12 @@ namespace app
 pub struct State {
     playground: Playground = Playground {}
     repro: Repro = Repro {}
+    measure: GridRun = GridRun {}
     workload: u64 = 0
     gallery: f32 = 0.0
     origin: f32 = 0.0
+    detail: native.SharedElement = native.SharedElement {}
+    axis: GalleryAxis = .Pending
     camera: Lens = .Check
     scanner: Scanner = Scanner {}
     swift_ui: bool = false
@@ -51,9 +54,11 @@ pub struct State {
 pub enum Msg {
     EditPreview(PreviewEdit)
     Reproduce(ReproAction)
+    Measure(GridAction)
     Workload(u64)
     Artwork(u64)
-    Scrub(native.Drag, f32)
+    InspectShape
+    Scrub(native.Drag, f32, f32)
     LensState(Lens)
     CameraSettings
     Scan(bool)
@@ -116,13 +121,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
         .EditPreview(edit) => { s.playground.edit(move edit, mut cmds) }
         .Reproduce(action) => { reproduce(mut s.repro, action, mut cmds) }
+        .Measure(a) => { s.measure.step(a, cmds.time()) }
         .Workload(i) => { s.workload = i }
         .Artwork(i) => { s.gallery = i.to_f32() }
-        .Scrub(drag, width) => {
-            if drag.phase is .Start { s.origin = s.gallery }
-            s.gallery = std.num.clamp(s.origin + 4.0 * drag.x / width.max(1.0), 0.0, 4.0)
-            if drag.phase is .Lift { s.gallery = (s.gallery + 0.5).to_u64().to_f32() }
-        }
+        .InspectShape => { s.detail.toggle() }
+        .Scrub(drag, width, progress) => { scrub(mut s, drag, width, progress) }
         .Navigate(request) => { cmds.call("liquid", "navigate", "[$request]") }
         .Liquid(data) => { s.surface = move data }
         .CameraSettings => { cmds.call("cameraSettings", "open", "[]") }
@@ -188,8 +191,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.entered = true
             s.playground = Playground {}
             s.repro = Repro {}
+            s.measure = GridRun {}
             s.workload = 0
             s.gallery = 0.0
+            s.detail = native.SharedElement {}
+            s.axis = .Pending
             s.phase = 0
             s.camera = .Check
             s.scanner = Scanner {}
@@ -201,6 +207,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.map = Map {}
         }
         .Close => {
+            s.measure = GridRun {}
             s.camera = .Check
             s.scanner = Scanner {}
             s.surface = ""
@@ -241,6 +248,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.link = move url
         }
         .Leave => {
+            if s.measure.running { s.measure.step(.Stop, cmds.time()) }
             s.left = cmds.time()
             if s.open == CAMERA {
                 s.camera = .Paused
