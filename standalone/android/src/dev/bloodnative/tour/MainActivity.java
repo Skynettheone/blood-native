@@ -39,6 +39,8 @@ public final class MainActivity extends Activity {
     private Biometrics biometrics;
     private FrameLayout root;
     private int state, links, heart;
+    // Keep the launch intent intact. Bound the backlog when an app never listens.
+    private final java.util.ArrayDeque<Uri> pendingLinks = new java.util.ArrayDeque<>();
     private final CameraView.Permission camera = new CameraView.Permission();
     private boolean stopped;
     private AlertDialog failure;
@@ -189,8 +191,12 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         Uri url = intent.getData();
         if (url == null || !linkScheme().equals(url.getScheme())) return;
-        if (links == 0) setIntent(intent);
-        else engine.reply(links, true, 200, url.toString(), true);
+        if (links != 0) {
+            engine.reply(links, true, 200, url.toString(), true);
+        } else {
+            if (pendingLinks.size() == 16) pendingLinks.removeFirst();
+            pendingLinks.addLast(url);
+        }
     }
 
     protected void onActivityResult(int request,int result,Intent data) {
@@ -250,6 +256,9 @@ public final class MainActivity extends Activity {
                     getIntent().setData(null);
                     if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
+                    while (!pendingLinks.isEmpty() && links == token)
+                        engine.reply(token,true,200,pendingLinks.removeFirst().toString(),true);
+                    pendingLinks.clear();
                     return;
                 case "app.state": state = token; return;
                 case "heart.beat":

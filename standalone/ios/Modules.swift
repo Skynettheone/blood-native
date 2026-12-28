@@ -53,11 +53,16 @@ final class Modules {
     private var linkToken: Int?
     private var stateToken: Int?
     private var observers: [NSObjectProtocol] = []
-    private var initialURL: URL?
+    private var pendingLinks: [URL] = []
     private var queuedLinks = 0
 
     func open(_ url: URL) {
-        guard let token = linkToken else { initialURL = url; return }
+        guard let token = linkToken else {
+            // Preserve the launch URL and at most 16 later arrivals.
+            if pendingLinks.count == 17 { pendingLinks.remove(at: 1) }
+            pendingLinks.append(url)
+            return
+        }
         if queuedLinks > 0 {
             enqueueLink(url, token)
         } else {
@@ -141,10 +146,12 @@ final class Modules {
             stateToken = token
         case ("linking", "url"):
             linkToken = token
-            if let url = initialURL, args.first as? Bool == true {
-                enqueueLink(url, token)
+            if args.first as? Bool == true {
+                for url in pendingLinks { enqueueLink(url, token) }
+            } else {
+                for url in pendingLinks.dropFirst() { enqueueLink(url, token) }
             }
-            initialURL = nil
+            pendingLinks.removeAll()
         case ("fonts", "load"):
             finish(true, 200, "false")
         case ("intro", "load"):

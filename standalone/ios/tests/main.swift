@@ -86,10 +86,11 @@ for index in feedback.indices {
 }
 engine.onCancel(9)
 modules.open(URL(string: "tour://launch")!)
+modules.open(URL(string: "tour://early")!)
 engine.onCall(18, "linking", "url", [true])
 modules.open(URL(string: "tour://second")!)
 RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
-precondition(engine.responses[18]?.map { $0.2 } == ["tour://launch", "tour://second"], "URLs were delivered out of order")
+precondition(engine.responses[18]?.map { $0.2 } == ["tour://launch", "tour://early", "tour://second"], "URLs were delivered out of order")
 engine.onCancel(18)
 engine.onCall(19, "linking", "url", [true])
 RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
