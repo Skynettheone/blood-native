@@ -33,14 +33,68 @@ private extension Dictionary where Key == String, Value == Any {
 private final class Words: UILabel {
     var padding = UIEdgeInsets.zero
 
+    private struct TextStyle: Equatable {
+        let font: UIFont
+        let color: UIColor
+        let lines: Int
+        let alignment: NSTextAlignment
+        let height: CGFloat
+        let spacing: CGFloat
+    }
+
+    private var style: TextStyle?
+    private var sizes: [Float: BNSize] = [:]
+    private var measuredTraits: UITraitCollection?
+
+    func recycle() {
+        attributedText = nil
+        accessibilityLabel = nil
+        accessibilityHint = nil
+        accessibilityIdentifier = nil
+        sizes.removeAll(keepingCapacity: true)
+        layer.removeAllAnimations()
+    }
+
+    func configure(_ value: String, _ p: Props) {
+        let next = TextStyle(font: p.font, color: p.tint("color") ?? .label, lines: Int(p.number("numberOfLines")),
+                             alignment: p.alignment, height: p.number("lineHeight"), spacing: p.number("letterSpacing"))
+        if style == next && attributedText?.string.utf8.elementsEqual(value.utf8) == true { return }
+        sizes.removeAll(keepingCapacity: true)
+        style = next
+        self.clipsToBounds = true
+        self.font = next.font
+        self.textColor = next.color
+        self.numberOfLines = next.lines
+        self.textAlignment = next.alignment
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = self.textAlignment
+        paragraph.lineBreakMode = self.numberOfLines > 0 ? .byTruncatingTail : .byWordWrapping
+        let leading = next.height
+        var attributes: [NSAttributedString.Key: Any] = [.kern: next.spacing, .paragraphStyle: paragraph]
+        if leading > 0 {
+            paragraph.minimumLineHeight = leading
+            paragraph.maximumLineHeight = leading
+            attributes[.baselineOffset] = (leading - self.font.lineHeight) / 2
+        }
+        self.attributedText = NSAttributedString(string: value, attributes: attributes)
+    }
+
     override func drawText(in rect: CGRect) {
         super.drawText(in: rect.inset(by: padding))
     }
 
     func measured(_ width: Float) -> BNSize {
+        if measuredTraits != traitCollection {
+            measuredTraits = traitCollection
+            sizes.removeAll(keepingCapacity: true)
+        }
+        if let known = sizes[width] { return known }
         let bound = width.isFinite ? CGFloat(width) : CGFloat.greatestFiniteMagnitude
         let size = sizeThatFits(CGSize(width: bound, height: .greatestFiniteMagnitude))
-        return BNSize(width: Float(ceil(size.width)), height: Float(ceil(size.height)))
+        let result = BNSize(width: Float(ceil(size.width)), height: Float(ceil(size.height)))
+        if sizes.count == 4 { sizes.removeAll(keepingCapacity: true) }
+        sizes[width] = result
+        return result
     }
 }
 
@@ -52,29 +106,49 @@ private final class Field: UITextField {
     override func editingRect(forBounds bounds: CGRect) -> CGRect { textRect(forBounds: bounds) }
 }
 
+private let alignment: [String: BNAlign] = ["flex-start": .flexStart, "center": .center, "flex-end": .flexEnd, "stretch": .stretch, "baseline": .baseline, "space-between": .spaceBetween, "space-around": .spaceAround, "space-evenly": .spaceEvenly]
+private let justify: [String: BNJustify] = ["center": .center, "flex-end": .flexEnd, "space-around": .spaceAround, "space-between": .spaceBetween, "space-evenly": .spaceEvenly]
+private let directions: [String: BNFlexDirection] = ["row": .row, "row-reverse": .rowReverse, "column-reverse": .columnReverse]
+private let edges: [String: BNEdge] = ["": .all, "Horizontal": .horizontal, "Vertical": .vertical, "Top": .top, "Left": .left, "Bottom": .bottom, "Right": .right]
+private let sides: [String: BNEdge] = ["top": .top, "left": .left, "bottom": .bottom, "right": .right]
+
 private func layoutStyle(_ y: BNNodeRef, _ p: Props) {
-    let alignment: [String: BNAlign] = ["flex-start": .flexStart, "center": .center, "flex-end": .flexEnd, "stretch": .stretch, "baseline": .baseline, "space-between": .spaceBetween, "space-around": .spaceAround, "space-evenly": .spaceEvenly]
-    if let align = alignment[p.string("alignItems")] { BNNodeStyleSetAlignItems(y, align) }
-    if let align = alignment[p.string("alignSelf")] { BNNodeStyleSetAlignSelf(y, align) }
-    if let align = alignment[p.string("alignContent")] { BNNodeStyleSetAlignContent(y, align) }
-    let justify: [String: BNJustify] = ["center": .center, "flex-end": .flexEnd, "space-around": .spaceAround, "space-between": .spaceBetween, "space-evenly": .spaceEvenly]
-    if let value = justify[p.string("justifyContent")] { BNNodeStyleSetJustifyContent(y, value) }
-    if p.string("display") == "none" { BNNodeStyleSetDisplay(y, .none) }
-    if p.string("flexWrap") == "wrap" { BNNodeStyleSetFlexWrap(y, .wrap) }
-    if p.string("flexWrap") == "wrap-reverse" { BNNodeStyleSetFlexWrap(y, .wrapReverse) }
-    if p.string("position") == "absolute" { BNNodeStyleSetPositionType(y, .absolute) }
-    if p.string("overflow") == "scroll" { BNNodeStyleSetOverflow(y, .scroll) }
-    let directions: [String: BNFlexDirection] = ["row": .row, "row-reverse": .rowReverse, "column-reverse": .columnReverse]
-    if let dir = directions[p.string("flexDirection")] { BNNodeStyleSetFlexDirection(y, dir) }
-    let edges: [String: BNEdge] = ["": .all, "Horizontal": .horizontal, "Vertical": .vertical, "Top": .top, "Left": .left, "Bottom": .bottom, "Right": .right]
-    let sides: [String: BNEdge] = ["top": .top, "left": .left, "bottom": .bottom, "right": .right]
     for (key, value) in p {
-        if (value as? String) == "auto", key.hasPrefix("margin"), let edge = edges[String(key.dropFirst(6))] {
-            BNNodeStyleSetMarginAuto(y, edge)
-            continue
+        if let word = value as? String {
+            switch key {
+            case "alignItems": if let v = alignment[word] { BNNodeStyleSetAlignItems(y, v) }
+            case "alignSelf": if let v = alignment[word] { BNNodeStyleSetAlignSelf(y, v) }
+            case "alignContent": if let v = alignment[word] { BNNodeStyleSetAlignContent(y, v) }
+            case "justifyContent": if let v = justify[word] { BNNodeStyleSetJustifyContent(y, v) }
+            case "display": if word == "none" { BNNodeStyleSetDisplay(y, .none) }
+            case "flexWrap":
+                if word == "wrap" { BNNodeStyleSetFlexWrap(y, .wrap) }
+                if word == "wrap-reverse" { BNNodeStyleSetFlexWrap(y, .wrapReverse) }
+            case "position": if word == "absolute" { BNNodeStyleSetPositionType(y, .absolute) }
+            case "overflow": if word == "scroll" { BNNodeStyleSetOverflow(y, .scroll) }
+            case "flexDirection": if let v = directions[word] { BNNodeStyleSetFlexDirection(y, v) }
+            default: break
+            }
+            if word != "auto" && word.last != "%" { continue }
         }
-        let percent = (value as? String)?.last == "%"
-        guard let n = percent ? Float(p.string(key).dropLast()) : (value as? NSNumber)?.floatValue else { continue }
+        let n: Float
+        let percent: Bool
+        if let points = value as? CGFloat {
+            n = Float(points)
+            percent = false
+        } else if let text = value as? String {
+            if text == "auto", key.hasPrefix("margin"), let edge = edges[String(key.dropFirst(6))] {
+                BNNodeStyleSetMarginAuto(y, edge)
+                continue
+            }
+            guard text.last == "%", let amount = Float(text.dropLast()) else { continue }
+            n = amount
+            percent = true
+        } else {
+            guard let number = value as? NSNumber else { continue }
+            n = number.floatValue
+            percent = false
+        }
         switch key {
         case "flex": BNNodeStyleSetFlex(y, n)
         case "flexGrow": BNNodeStyleSetFlexGrow(y, n)
@@ -205,9 +279,13 @@ private final class Surface: UIView {
 final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITabBarDelegate {
     private let root: UIView
     private let engine: Engine
+    private var spareLabels: [Words] = []
     private var views: [Int: UIView] = [:]
     private var live: [Int: Node] = [:]
     private var layouts: [Int: CGRect] = [:]
+    private var viewsNeedRefresh = true
+    private var renderedSize: CGSize?
+    private var renderedInsets: UIEdgeInsets?
     private var provenance = 0
     private var rendering = false
     fileprivate var owners: [ObjectIdentifier: Int] = [:]
@@ -266,7 +344,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
 
     private func create(_ node: Node) -> UIView {
         switch node.kind {
-        case "Paragraph": return Words()
+        case "Paragraph": return spareLabels.popLast() ?? Words()
         case "ScrollView":
             let scroll = UIScrollView()
             scroll.contentInsetAdjustmentBehavior = .never
@@ -297,6 +375,19 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
 
     private func contents(_ node: Node) -> String {
         node.kind == "RawText" ? node.props.string("text") : node.children.map(contents).joined()
+    }
+
+    private func textChanged(_ label: Words, _ node: Node) -> Bool {
+        guard node.children.count == 1, let child = node.children.first, child.kind == "RawText" else { return true }
+        return label.text?.utf8.elementsEqual(child.props.string("text").utf8) != true
+    }
+
+    private func attach(_ label: Words, _ y: BNNodeRef) {
+        BNNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
+        BNNodeSetMeasureFunc(y) { node, width, _, _, _ in
+            let text = Unmanaged<Words>.fromOpaque(BNNodeGetContext(node)!).takeUnretainedValue()
+            return text.measured(width)
+        }
     }
 
     private func update(_ view: UIView, _ node: Node, _ y: BNNodeRef) {
@@ -331,27 +422,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         let send: (String, Props) -> Void = { [weak engine, id = node.id] in engine?.step($0, id, $1) }
         switch view {
         case let label as Words:
-            label.clipsToBounds = true
-            label.font = p.font
-            label.textColor = p.tint("color") ?? .label
-            label.numberOfLines = Int(p.number("numberOfLines"))
-            label.textAlignment = p.alignment
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.alignment = label.textAlignment
-            paragraph.lineBreakMode = label.numberOfLines > 0 ? .byTruncatingTail : .byWordWrapping
-            let leading = p.number("lineHeight")
-            var attributes: [NSAttributedString.Key: Any] = [.kern: p.number("letterSpacing"), .paragraphStyle: paragraph]
-            if leading > 0 {
-                paragraph.minimumLineHeight = leading
-                paragraph.maximumLineHeight = leading
-                attributes[.baselineOffset] = (leading - label.font.lineHeight) / 2
-            }
-            label.attributedText = NSAttributedString(string: contents(node), attributes: attributes)
-            BNNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
-            BNNodeSetMeasureFunc(y) { node, width, _, _, _ in
-                let text = Unmanaged<Words>.fromOpaque(BNNodeGetContext(node)!).takeUnretainedValue()
-                return text.measured(width)
-            }
+            label.configure(contents(node), p)
+            attach(label, y)
         case let scroll as UIScrollView:
             scroll.showsHorizontalScrollIndicator = p.flag("showsHorizontalScrollIndicator", true)
             scroll.showsVerticalScrollIndicator = p.flag("showsVerticalScrollIndicator", true)
@@ -400,6 +472,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
 
     private func build(_ node: Node, in parent: UIView) -> BNNodeRef {
         let id = node.id
+        if views[id] == nil { node.needsUpdate = true }
         let view = views[id] ?? create(node)
         views[id] = view
         owners[ObjectIdentifier(view)] = id
@@ -408,7 +481,13 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         let y = BNNodeNew()!
         boxes[id] = y
         layoutStyle(y, node.props)
-        update(view, node, y)
+        if node.needsUpdate || viewsNeedRefresh || !(view is Words || node.kind == "View") {
+            update(view, node, y)
+            node.needsUpdate = false
+        } else if let label = view as? Words {
+            if textChanged(label, node) { label.configure(contents(node), node.props) }
+            attach(label, y)
+        }
         if view is Words || view is VectorView { return y }
         if node.kind == "RNSScreen" {
             let header = node.children.first { $0.kind == "RNSScreenStackHeaderConfig" }
@@ -428,6 +507,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             }
         }
         let selected = (node.props["navStateRequest"] as? Props)?.string("selectedScreenKey")
+        var parts: [UIView] = []
         var index = 0
         for child in node.children {
             if child.kind == "RNSScreenStackHeaderConfig" { continue }
@@ -439,9 +519,10 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 BNNodeStyleSetPosition(item, .bottom, Float(60 + root.safeAreaInsets.bottom))
             }
             if !(view is UIScrollView), let part = views[child.id] {
-                view.bringSubviewToFront(part)
+                parts.append(part)
             }
         }
+        Self.order(parts, in: view)
         if let surface = view as? Surface, node.kind == "RNSTabsHostIOS" {
             addTabs(surface, node, selected)
         }
@@ -506,9 +587,11 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             label.padding = UIEdgeInsets(top: CGFloat(BNNodeLayoutGetPadding(y, .top)), left: CGFloat(BNNodeLayoutGetPadding(y, .left)),
                                          bottom: CGFloat(BNNodeLayoutGetPadding(y, .bottom)), right: CGFloat(BNNodeLayoutGetPadding(y, .right)))
         }
-        view.bounds.size = rect.size
-        view.center = CGPoint(x: rect.midX, y: rect.midY)
-        view.transform = node.props["transform"] as? CGAffineTransform ?? .identity
+        if view.bounds.size != rect.size { view.bounds.size = rect.size }
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        if view.center != center { view.center = center }
+        let transform = node.props["transform"] as? CGAffineTransform ?? .identity
+        if view.transform != transform { view.transform = transform }
         if let surface = view as? Surface {
             if surface.gradient != nil || node.props["boxShadow"] != nil || surface.layer.shadowOpacity > 0 { surface.style(node.props) }
             let h = 49 + root.safeAreaInsets.bottom
@@ -527,13 +610,42 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         }
     }
 
+    static func order(_ parts: [UIView], in parent: UIView) {
+        guard !parts.isEmpty else { return }
+        let current = parent.subviews.suffix(parts.count)
+        if current.elementsEqual(parts, by: { $0 === $1 }) { return }
+        for part in parts { parent.bringSubviewToFront(part) }
+    }
+
+    func repaint(_ changes: [Node]) -> Bool {
+        guard !changes.isEmpty, renderedSize == root.bounds.size, renderedInsets == root.safeAreaInsets else { return false }
+        for node in changes {
+            guard live[node.id] === node, let surface = views[node.id] as? Surface, surface.gradient == nil else { return false }
+        }
+        for node in changes {
+            let view = views[node.id]!
+            view.backgroundColor = node.props.tint("backgroundColor") ?? .clear
+            view.alpha = node.props.number("opacity", 1)
+            view.transform = node.props["transform"] as? CGAffineTransform ?? .identity
+        }
+        return true
+    }
+
     func render() {
+        if let changes = engine.paintChanges, repaint(changes) { return }
+        viewsNeedRefresh = renderedSize != root.bounds.size || renderedInsets != root.safeAreaInsets
+        renderedSize = nil
         rendering = true
         let old = live
         live.removeAll(keepingCapacity: true)
         owners.removeAll(keepingCapacity: true)
         func discard(_ id: Int) {
-            views.removeValue(forKey: id)?.removeFromSuperview()
+            let view = views.removeValue(forKey: id)
+            view?.removeFromSuperview()
+            if let label = view as? Words, spareLabels.count < 96, !UIAccessibility.isVoiceOverRunning, UIView.inheritedAnimationDuration == 0, label.layer.animationKeys()?.isEmpty != false {
+                label.recycle()
+                spareLabels.append(label)
+            }
             layouts[id] = nil
         }
         func check(_ node: Node) {
@@ -545,6 +657,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             let tree = build(node, in: root)
             if BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR) != 0 {
                 place(node)
+                renderedSize = root.bounds.size
+                renderedInsets = root.safeAreaInsets
             } else {
                 NSLog("Plasma layout failed for root %ld", node.id)
             }

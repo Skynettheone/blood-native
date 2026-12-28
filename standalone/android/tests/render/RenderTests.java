@@ -28,6 +28,8 @@ final class Engine {
     Measure onMeasure;
     Command onCommand;
     List<Node> roots = new ArrayList<>();
+    List<Node> paintChanges;
+    Set<Node> updates;
     int drags;
     boolean back() { return false; }
     void step(String event, int id, Map<String,Object> args) {
@@ -89,11 +91,38 @@ public final class RenderTests extends Instrumentation {
         Node first = new Node(3,"View"), second = new Node(4,"View"), field = new Node(5,"AndroidTextInput");
         engine.roots.add(screen);
         Collections.addAll(screen.children,header,first,second,field);
+        first.props.put("backgroundColor",android.graphics.Color.RED);
         field.props.put("secureTextEntry",true);
         renderer.render();
         FrameLayout box = (FrameLayout)root.getChildAt(0);
         View a = box.getChildAt(0), b = box.getChildAt(1);
         EditText text = (EditText)box.getChildAt(2);
+        Node paragraph = new Node(900,"Paragraph"), raw = new Node(901,"RawText");
+        raw.props.put("text","Old title");
+        paragraph.children.add(raw);
+        screen.children.add(paragraph);
+        renderer.render();
+        TextView label = (TextView)box.getChildAt(3);
+        engine.updates = Collections.singleton(raw);
+        for (String value : new String[]{"New value","Old title"}) {
+            raw.props.put("text",value);
+            renderer.render();
+            require(value.contentEquals(label.getText()),"retained paragraph must reflect raw text edits");
+        }
+        engine.updates = null;
+        screen.children.remove(paragraph);
+        renderer.render();
+        Object original = a.getBackground();
+        first.props.put("backgroundColor",android.graphics.Color.BLUE);
+        first.props.put("opacity",0.5f);
+        engine.paintChanges = Collections.singletonList(first);
+        renderer.render();
+        require(a.getBackground()==original && a.getAlpha()==0.5f,"repaint in place");
+        require(((android.graphics.drawable.GradientDrawable)a.getBackground()).getColor().getDefaultColor()==android.graphics.Color.BLUE,"repaint color");
+        first.props.clear();
+        renderer.render();
+        require(a.getBackground()==null && a.getAlpha()==1f,"undo paint");
+        engine.paintChanges = null;
         require(text.getTransformationMethod() instanceof PasswordTransformationMethod,"password mask");
         require((text.getInputType() & InputType.TYPE_MASK_VARIATION)==InputType.TYPE_TEXT_VARIATION_PASSWORD,"password keyboard");
         require(box.getChildAt(3)==box.getTag(),"header on top");

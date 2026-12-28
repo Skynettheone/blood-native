@@ -1,0 +1,135 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Repro {
+    tape: str = ""
+    cursor: u64 = 0
+    original: u64 = 0
+    fixed: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum ReproAction { Add, Coupon, Remove, Minimize, Replay, Next, Fix, Export, Clear }
+
+@derive(Copy)
+priv struct Basket {
+    units: u64 = 0
+    coupon: bool = false
+}
+
+priv fn basket(tape: str, fixed: bool) -> Basket {
+    let b = Basket {}
+    for i in 0..tape.len() {
+        match tape.byte(i) {
+            'A' => { b.units += 1 }
+            'C' => { if b.units > 0 { b.coupon = true } }
+            _ => {
+                if b.units > 0 { b.units -= 1 }
+                if fixed && b.units == 0 { b.coupon = false }
+            }
+        }
+    }
+    b
+}
+
+priv fn Basket.broken(b: Basket) -> bool { b.units == 0 && b.coupon }
+
+priv fn reduced_tape(tape: str) -> str {
+    let left = tape.clone()
+    let i: u64 = 0
+    while i < left.len() {
+        let shorter = "${left[0..i]}${left[i + 1..left.len()]}"
+        if basket(shorter, false).broken() {
+            left = move shorter
+            i = 0
+        } else { i += 1 }
+    }
+    left
+}
+
+priv fn cart_key(c: u8) -> str {
+    match c { 'A' => "add", 'C' => "coupon", _ => "remove" }
+}
+
+priv fn cart_test(tape: str) -> str {
+    let code = "namespace app\n\ntest \"empty baskets lose their coupon\" {\n    let t = native.Test.open<State, Msg>(State {}, draw, on)\n    t.reply(\"fonts\", 200, \"\")\n    t.open_link(\"tour://repro\")\n"
+    for i in 0..tape.len() { code.push("    t.tap(\"nav/page/page/cart/${cart_key(tape.byte(i))}\")\n") }
+    code.push("    assert t.text(\"nav/page/page/bill/total\") == \"Total  0\"\n}\n")
+    code
+}
+
+pub fn reproduce(mut r: Repro, a: ReproAction, mut cmds: native.Cmds<Msg>) {
+    if a is .Clear { r = Repro {}; return }
+    if r.cursor < r.tape.len() {
+        if a is .Next { r.cursor += 1 }
+        return
+    }
+    let failed = basket(r.tape, false).broken()
+    match a {
+        .Replay => { r.cursor = 0 }
+        .Fix => { if failed { r.fixed = !r.fixed; r.cursor = 0 } }
+        .Minimize => {
+            if failed && !r.fixed {
+                r.tape = reduced_tape(r.tape)
+                r.cursor = r.tape.len()
+            }
+        }
+        .Export => { if failed { cmds.share(cart_test(r.tape)) } }
+        .Next => {}
+        _ => {
+            if failed || r.tape.len() >= 32 { return }
+            r.tape.push(match a { .Add => "A", .Coupon => "C", _ => "R" })
+            r.cursor += 1
+            r.original += 1
+        }
+    }
+}
+
+pub fn repro(s: State, mut v: native.View<Msg>, look: Look) {
+    let r = s.repro
+    let b = basket(r.tape[0..r.cursor], r.fixed)
+    let playing = r.cursor < r.tape.len()
+    let failed = b.broken()
+    let total = b.units.to_i64() * 10 - if b.coupon { 5 } else { 0 }
+    let text = native.Style { color: look.ink, font_size: 17.0, line_height: 23.0 }
+    let small = native.Style { font_size: 15.0, color: look.soft, line_height: 21.0 }
+    let key = native.Style { flex: 1.0, font_size: 15.0, background: look.line, ..look.button() }
+    let row = native.Style { gap: 8.0 }
+    v.scroll("page", native.Style { gap: 14.0, padding_bottom: v.env.bottom + 24.0, ..PAGE }) { v =>
+        if playing { v.after("step${r.cursor}", 520.0, .Reproduce(.Next)) }
+        v.text("heading", "Reproduce a bug", native.Style { color: look.ink, weight: .Bold, font_size: 31.0 })
+        v.text("note", "Try this broken cart. Add an item, apply a coupon, then empty the cart. Extra taps are fine.", small)
+        v.col("bill", native.Style { gap: 6.0, radius: 18.0, padding: 18.0, background: if failed { look.deep } else { native.rgb(0x211C1F) } }) { v =>
+            v.text("units", "${b.units} × 10     Coupon  ${if b.coupon { "−5" } else { "off" }}", text)
+            v.text("total", "Total  $total", native.Style { font_size: 32.0, color: look.ink, tabular: true, weight: .Bold })
+            let status = if playing { "Replaying tap ${r.cursor} of ${r.tape.len()}" } else if failed { "Failed · Empty cart still has a coupon" } else if r.fixed { "Passed · Coupon cleared" } else if r.cursor == 32 { "Recording full. Reset to try again." } else { "Recording taps" }
+            v.text("status", status, text)
+        }
+        if !playing && !failed && !r.fixed && r.cursor < 32 {
+            v.row("cart", row) { v =>
+                v.button("add", "Add", .Reproduce(.Add), key)
+                v.button("coupon", "Coupon", .Reproduce(.Coupon), key)
+                v.button("remove", "Remove", .Reproduce(.Remove), key)
+            }
+        }
+        let steps: Vec<str> = []
+        for i in 0..r.cursor { steps.push(cart_key(r.tape.byte(i))) }
+        let count = if r.original > r.tape.len() { "${r.original} taps reduced to ${r.tape.len()}" } else { "${r.tape.len()} taps recorded" }
+        v.text("count", count, small)
+        v.text("tape", if r.cursor == 0 { "Waiting for a tap…" } else { std.text.join(steps, " → ") }, text)
+        if failed && r.original == r.tape.len() && r.cursor > 3 {
+            v.button("minimize", "Minimize failure", .Reproduce(.Minimize), look.button())
+        }
+        if failed || (r.fixed && !playing) {
+            v.row("tools", row) { v =>
+                v.button("fix", if r.fixed { "Undo fix" } else { "Try fix" }, .Reproduce(.Fix), key)
+                v.button("export", "Share test", .Reproduce(.Export), key)
+            }
+            v.text("help", "Try fix replays with the coupon cleared. The shared Blood test targets the original cart.", small)
+        }
+        v.row("actions", row) { v =>
+            if !playing && r.cursor > 0 { v.button("play", "Replay", .Reproduce(.Replay), native.Style { flex: 1.0, ..look.button() }) }
+            v.button("clear", "Reset", .Reproduce(.Clear), key)
+        }
+    }
+}

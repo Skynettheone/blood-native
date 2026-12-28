@@ -2,6 +2,11 @@ namespace app
 
 @derive(Eq, std.Json)
 pub struct State {
+    playground: Playground = Playground {}
+    repro: Repro = Repro {}
+    workload: u64 = 0
+    gallery: f32 = 0.0
+    origin: f32 = 0.0
     camera: Lens = .Check
     scanner: Scanner = Scanner {}
     swift_ui: bool = false
@@ -44,6 +49,11 @@ pub struct State {
 
 @derive(Eq)
 pub enum Msg {
+    EditPreview(PreviewEdit)
+    Reproduce(ReproAction)
+    Workload(u64)
+    Artwork(u64)
+    Scrub(native.Drag, f32)
     LensState(Lens)
     CameraSettings
     Scan(bool)
@@ -99,11 +109,20 @@ pub enum Msg {
     ClosePlace
 }
 
-pub const PAGES: [str; 16] = ["SPRINGS", "LISTS", "SHEETS", "STYLE", "SCREENS", "HAPTICS", "EVENTS", "VIDEO", "TABS", "FEED", "CARDS", "PULSE", "LIQUID", "CONTROLS", "CAMERA", "PLACES"]
+pub const PAGES: [str; 20] = ["SPRINGS", "LISTS", "SHEETS", "STYLE", "SCREENS", "HAPTICS", "EVENTS", "VIDEO", "TABS", "FEED", "CARDS", "PULSE", "LIQUID", "CONTROLS", "CAMERA", "PLACES", "BENCHMARKS", "GALLERY", "PLAYGROUND", "REPRO"]
 const TABS: i64 = 8
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
+        .EditPreview(edit) => { s.playground.edit(move edit, mut cmds) }
+        .Reproduce(action) => { reproduce(mut s.repro, action, mut cmds) }
+        .Workload(i) => { s.workload = i }
+        .Artwork(i) => { s.gallery = i.to_f32() }
+        .Scrub(drag, width) => {
+            if drag.phase is .Start { s.origin = s.gallery }
+            s.gallery = std.num.clamp(s.origin + 4.0 * drag.x / width.max(1.0), 0.0, 4.0)
+            if drag.phase is .Lift { s.gallery = (s.gallery + 0.5).to_u64().to_f32() }
+        }
         .Navigate(request) => { cmds.call("liquid", "navigate", "[$request]") }
         .Liquid(data) => { s.surface = move data }
         .CameraSettings => { cmds.call("cameraSettings", "open", "[]") }
@@ -167,6 +186,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
             s.drip = ""
             s.intro = ""
             s.entered = true
+            s.playground = Playground {}
+            s.repro = Repro {}
+            s.workload = 0
+            s.gallery = 0.0
             s.phase = 0
             s.camera = .Check
             s.scanner = Scanner {}
@@ -294,6 +317,10 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                 7 => video(s, mut v, look)
                 8 => tabs(s, mut v, look)
                 9 => feed(s, mut v, look)
+                18 => playground(s, mut v, look)
+                19 => repro(s, mut v, look)
+                16 => benchmarks(s, mut v, look)
+                17 => gallery(s, mut v, look)
                 15 => places(s, mut v, look)
                 14 => camera(s, mut v, look)
                 13 => controls(s, mut v, look)

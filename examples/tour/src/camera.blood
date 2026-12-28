@@ -8,7 +8,7 @@ pub enum Lens { Check, Recheck, Back, Front, Denied, Blocked, Unavailable, Missi
 @derive(Copy, Eq, std.Json)
 pub enum Scan { Never, Listening, Stopped }
 
-@derive(std.Json)
+@derive(Eq, std.Json)
 pub struct Scanner {
     mode: Scan = .Never
     code: str = ""

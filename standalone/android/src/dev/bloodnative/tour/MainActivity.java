@@ -41,9 +41,19 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        root = new FrameLayout(this);
-        root.setBackgroundColor(0xff000000);
         engine = new Engine();
+        engine.setFramesActive(false);
+        root = new FrameLayout(this) {
+            @Override public void onVisibilityAggregated(boolean visible) {
+                super.onVisibilityAggregated(visible);
+                engine.setFramesActive(visible && hasWindowFocus());
+            }
+            @Override public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                engine.setFramesActive(focused && isShown() && getWindowVisibility() == VISIBLE);
+            }
+        };
+        root.setBackgroundColor(0xff000000);
         services = new Services(this,engine);
         database = new Database(this,engine);
         devices = new DeviceServices(this,engine);

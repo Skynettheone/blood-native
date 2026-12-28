@@ -10,6 +10,21 @@ func descendants(_ view: UIView) -> [UIView] {
 }
 
 let root = UIView(frame: CGRect(x: 0, y: 0, width: 430, height: 932))
+do {
+    let engine = Engine()
+    engine.setFramesActive(false)
+    engine.setFramesActive(true)
+    precondition(!engine.framesRunning)
+    engine.setFramesActive(false)
+    engine.requestFrame()
+    precondition(!engine.framesRunning)
+    engine.setFramesActive(true)
+    precondition(engine.framesRunning)
+    engine.setFramesActive(false)
+    precondition(!engine.framesRunning)
+    engine.setFramesActive(true)
+    precondition(engine.framesRunning)
+}
 let engine = Engine()
 let modules = Modules(engine: engine, root: root)
 let renderer = Renderer(root: root, engine: engine)
@@ -79,15 +94,116 @@ func checkCoverOverlay() {
     precondition(BNNodeLayoutGetTop(drip) == 10 && BNNodeLayoutGetTop(film) == 260)
 }
 
+final class OrderProbe: UIView {
+    var moves = 0
+    override func bringSubviewToFront(_ view: UIView) {
+        moves += 1
+        super.bringSubviewToFront(view)
+    }
+}
+
+func checkOrder() {
+    let parent = OrderProbe()
+    let a = UIView(), b = UIView(), overlay = UIView()
+    parent.addSubview(a)
+    parent.addSubview(b)
+    Renderer.order([a, b], in: parent)
+    precondition(parent.moves == 0)
+    Renderer.order([b, a], in: parent)
+    precondition(parent.subviews == [b, a])
+    parent.addSubview(overlay)
+    Renderer.order([a, b], in: parent)
+    precondition(parent.subviews == [overlay, a, b])
+    parent.moves = 0
+    Renderer.order([a, b], in: parent)
+    precondition(parent.moves == 0)
+}
+
+func checkRepaint() {
+    let node = engine.roots[0]
+    let view = root.subviews.first!
+    let saved = node.props
+    let original = view.backgroundColor
+    let transform = view.transform
+    let alpha = view.alpha
+    node.props["backgroundColor"] = UInt32(0xFF00FF00)
+    node.props["opacity"] = 0.5
+    node.props["transform"] = CGAffineTransform(translationX: 4, y: 2)
+    precondition(!renderer.repaint([node, Node(id: node.id, kind: node.kind)]))
+    precondition(view.alpha == alpha)
+    precondition(renderer.repaint([node]))
+    precondition(view.alpha == 0.5 && view.transform.tx == 4 && view.backgroundColor != original)
+    node.props = saved
+    precondition(renderer.repaint([node]))
+    precondition(view.alpha == alpha && view.transform == transform && view.backgroundColor == original)
+    root.bounds.size.width += 1
+    precondition(!renderer.repaint([node]))
+    root.bounds.size.width -= 1
+}
+
+func checkLabelReuse() {
+    let parent = engine.roots[0]
+    func append(_ id: Int, _ value: String) -> UILabel {
+        let text = Node(id: id + 1, kind: "RawText")
+        text.props["text"] = value
+        let paragraph = Node(id: id, kind: "Paragraph")
+        paragraph.children = [text]
+        parent.children.append(paragraph)
+        renderer.render()
+        return descendants(root).compactMap { $0 as? UILabel }.first { $0.text == value }!
+    }
+    let old = append(900001, "Old title")
+    let raw = parent.children.last!.children[0]
+    for value in ["New value", "Old title"] {
+        raw.props["text"] = value
+        renderer.render()
+        precondition(old.text == value, "Retained paragraph must reflect raw text edits")
+    }
+    old.accessibilityHint = "Old hint"
+    parent.children.removeLast()
+    renderer.render()
+    precondition(old.superview == nil && old.attributedText == nil && old.accessibilityHint == nil)
+    let next = append(900003, "New title")
+    precondition(next === old && next.accessibilityIdentifier == "bn-900003")
+    precondition(next.accessibilityHint == nil && next.text == "New title")
+    parent.children.removeLast()
+    renderer.render()
+}
+
+checkOrder()
+checkRepaint()
+if !UIAccessibility.isVoiceOverRunning { checkLabelReuse() }
 checkCoverOverlay()
 tap("Explore demos")
-let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES"]
+let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES", "BENCHMARKS", "GALLERY", "PLAYGROUND", "REPRO"]
 for title in pages {
     precondition(button("Back") == nil)
     tap(title)
     precondition(button("Back") != nil, "Could not open \(title)")
     switch title {
     case "LIQUID": precondition(descendants(root).contains { $0 is LiquidView })
+    case "BENCHMARKS":
+        tap("Append")
+        precondition(has("Append 1,000 to 10,000 rows"))
+        tap("Animate")
+        precondition(has("Animate 3,480 views"))
+    case "GALLERY":
+        tap("BLOOM")
+        precondition(descendants(root).compactMap { $0 as? UILabel }.filter { $0.text == "BLOOM" }.count == 2)
+    case "PLAYGROUND":
+        let input = descendants(root).compactMap { $0 as? UITextField }.first!
+        input.text = "Plasma"
+        input.sendActions(for: .editingChanged)
+        settle()
+        precondition(has("Plasma"))
+        tap("Reset")
+        precondition(has("Hello, Blood"))
+    case "REPRO":
+        for step in ["Add", "Coupon", "Coupon", "Remove", "Minimize failure"] { tap(step) }
+        precondition(has("4 taps reduced to 3"))
+        tap("Try fix")
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 2))
+        precondition(has("Passed · Coupon cleared"))
     case "PULSE":
         tap("Morph")
         precondition(has("IRIS"))
@@ -103,6 +219,15 @@ for title in pages {
         let label = descendants(root).compactMap { $0 as? UILabel }.first { $0.text == "Your name" }!
         let paragraph = nodes(engine.roots).first { label.accessibilityIdentifier == "bn-\($0.id)" }!
         let saved = paragraph.props
+        let originalText = label.attributedText!
+        renderer.render()
+        precondition(label.attributedText === originalText)
+        paragraph.props["letterSpacing"] = 4
+        renderer.render()
+        precondition(label.attributedText?.attribute(.kern, at: 0, effectiveRange: nil) as? CGFloat == 4)
+        paragraph.props = saved
+        renderer.render()
+        precondition(label.attributedText == originalText)
         paragraph.props["lineHeight"] = 50
         renderer.render()
         let style = label.attributedText?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle

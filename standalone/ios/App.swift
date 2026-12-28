@@ -22,6 +22,14 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        (window?.rootViewController as? TourController)?.setSceneActive(true)
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        (window?.rootViewController as? TourController)?.setSceneActive(false)
+    }
+
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         guard let controller = window?.rootViewController as? TourController else { return }
         for context in contexts { controller.modules.open(context.url) }
@@ -35,8 +43,27 @@ final class TourController: UIViewController {
     private var started = false
     private var keyboard: CGFloat = 0
 
+    private var visible = false
+
+    func setSceneActive(_ active: Bool) {
+        engine.setFramesActive(active && visible)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        visible = true
+        setSceneActive(view.window?.windowScene?.activationState == .foregroundActive)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        visible = false
+        engine.setFramesActive(false)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        engine.setFramesActive(false)
         view.backgroundColor = .black
         modules.installServices()
         modules.installAudio()
