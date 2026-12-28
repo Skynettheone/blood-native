@@ -185,6 +185,14 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri url = intent.getData();
+        if (url == null || !linkScheme().equals(url.getScheme())) return;
+        if (links == 0) setIntent(intent);
+        else engine.reply(links, true, 200, url.toString(), true);
+    }
+
     protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         pickers.onActivityResult(request,result,data);
@@ -239,6 +247,7 @@ public final class MainActivity extends Activity {
                 case "linking.url":
                     links = token;
                     Uri url = getIntent().getData();
+                    getIntent().setData(null);
                     if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
                     return;

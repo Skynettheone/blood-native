@@ -127,7 +127,10 @@ final class Modules {
         case ("linking", "url"):
             linkToken = token
             if let url = initialURL, args.first as? Bool == true {
-                DispatchQueue.main.async { [weak self] in self?.open(url) }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.linkToken == token else { return }
+                    self.engine?.reply(token, true, 200, url.absoluteString, true)
+                }
             }
             initialURL = nil
         case ("fonts", "load"):

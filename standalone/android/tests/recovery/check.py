@@ -47,4 +47,10 @@ def relaunch():
 relaunch()
 tap(screen('Count 1', 'Ask'), 'Ask')
 relaunch()
+adb('shell', 'am', 'start', '-W', '-n', component, '-d', 'other://broken')
+screen('Count 1', 'More')
+for count in (2, 3):
+    adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', scheme + '://more', '-p', app)
+    screen(f'Count {count}', 'More')
+print('Two warm links reached the active screen exactly once each')
 print('Recovered in a fresh process after a launch link and a timer trap with an alert open')

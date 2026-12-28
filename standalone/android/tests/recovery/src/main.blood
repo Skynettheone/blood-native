@@ -21,7 +21,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
-    v.on_link { move url => .Trap }
+    v.on_link { move url => if url.ends_with("://more") { .More } else { .Trap } }
     if s.waiting { v.after("trap", 500.0, .Trap) }
     v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 32.0 }) { v =>
         v.text("count", "Count ${s.count}", native.Style { font_size: 28.0 })
