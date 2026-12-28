@@ -74,6 +74,9 @@ def check_video():
     time.sleep(0.6)
     if paused != video_frame():
         raise RuntimeError('Video continued playing after Pause')
+    controls = labels()
+    if 'Play' not in controls or 'Try again' in controls:
+        raise RuntimeError('Player failed while paused')
     print('Passed live video playback and pause', flush=True)
 
 adb('shell','am','start','-W','-S','-n',app+'/.MainActivity')

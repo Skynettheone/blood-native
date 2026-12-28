@@ -48,9 +48,16 @@ fn sizing_mode(s: [f32], w: [f32], parent: u64, child: u64) -> f32 {
     let axis = (cross+1).to_f32()
     if parent == 0 || known(s[p+2+cross]) || w[parent*16+15] == axis { axis } else { -axis }
 }
-fn available_main(w: [f32], f: [f32], node: u64, axis: u64) -> f32 {
+fn available_main(s: [f32], w: [f32], f: [f32], node: u64, axis: u64) -> f32 {
     let a = node*16
-    positive(w[a+2+axis]-w[a+4+axis]-w[a+6+axis]-inset(f,node,axis))
+    let p = node*64
+    let base = w[a+2+axis]
+    let outer = base-w[a+4+axis]-w[a+6+axis]
+    if known(s[p+6+axis]) {
+        let limit = prop(s,p,6+axis,base)
+        if outer > limit { outer = limit }
+    }
+    positive(outer-inset(f,node,axis))
 }
 fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
     let p = node*64
@@ -73,7 +80,7 @@ fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
         seen = true
         let size = w[b+axis]
         if !known(s[p+2+axis]) && s[child*64+40+axis] == 1.0 {
-            let available = available_main(w,f,node,axis)
+            let available = available_main(s,w,f,node,axis)
             let n = prop(s,child*64,2+axis,available)
             size = larger(inset(f,child,axis),bound(s,child*64,axis,n,available))
         }
@@ -263,7 +270,7 @@ fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
         let c = j*64
         let a = j*16
         let limit = if w[node*16+15] == loose_main() && s[c+40+axis] == 1.0 && s[c+18] != 1.0 {
-            available_main(w,f,node,axis)
+            available_main(s,w,f,node,axis)
         } else { main }
         if w[a+2+axis] != limit || w[a+3-axis] != cross || (w[a+15] < 0.0 && s[c+12] > 0.0) {
             w[a+2+axis] = limit
