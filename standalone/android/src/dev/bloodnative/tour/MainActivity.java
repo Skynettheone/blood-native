@@ -13,6 +13,7 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private Engine engine;
+    private RenderSample profile;
     private Renderer renderer;
     private Services services;
     private Database database;
@@ -50,6 +51,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onWindowFocusChanged(boolean focused) {
                 super.onWindowFocusChanged(focused);
+                if (!focused && profile != null) profile.stop();
                 engine.setFramesActive(focused && isShown() && getWindowVisibility() == VISIBLE);
             }
         };
@@ -63,7 +65,12 @@ public final class MainActivity extends Activity {
         compose = new Compose(this,engine);
         biometrics = new Biometrics(this,engine);
         renderer = new Renderer(root,engine);
-        engine.onChange = renderer::render;
+        if (android.util.Log.isLoggable("Plasma", android.util.Log.DEBUG)) profile = new RenderSample();
+        Runnable render = renderer::render;
+        engine.onChange = () -> {
+            if (profile != null && root.hasWindowFocus()) profile.measure(render);
+            else render.run();
+        };
         engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
         engine.onCancel = token -> {
             services.cancel(token);
@@ -114,6 +121,7 @@ public final class MainActivity extends Activity {
     }
 
     protected void onDestroy() {
+        if (profile != null) profile.stop();
         handler.removeCallbacksAndMessages(null);
         services.close();
         database.close();

@@ -43,9 +43,11 @@ final class TourController: UIViewController {
     private var started = false
     private var keyboard: CGFloat = 0
 
+    private let profile = ProcessInfo.processInfo.environment["PLASMA_PROFILE"] == "1" ? RenderSample() : nil
     private var visible = false
 
     func setSceneActive(_ active: Bool) {
+        if !active { profile?.stop() }
         engine.setFramesActive(active && visible)
     }
 
@@ -58,7 +60,7 @@ final class TourController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         visible = false
-        engine.setFramesActive(false)
+        setSceneActive(false)
     }
 
     override func viewDidLoad() {
@@ -75,7 +77,12 @@ final class TourController: UIViewController {
         modules.installDatabase()
         modules.installSystem(.live(view))
         _ = renderer
-        engine.onChange = { [weak self] in self?.renderer.render() }
+        engine.onChange = { [weak self] in
+            guard let self else { return }
+            if let profile = self.profile, self.visible, self.view.window?.windowScene?.activationState == .foregroundActive {
+                profile.measure { self.renderer.render() }
+            } else { self.renderer.render() }
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(resize), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
     }
 
@@ -94,5 +101,53 @@ final class TourController: UIViewController {
         } else {
             engine.update(view, keyboard: keyboard)
         }
+    }
+}
+
+private final class RenderSample: NSObject {
+    private var link: CADisplayLink?
+    private var start = 0.0
+    private var commits = 0
+    private var frames = 0
+    private var previous = 0
+    private var cost = 0.0
+
+    func measure(_ render: () -> Void) {
+        let before = CACurrentMediaTime()
+        render()
+        cost += CACurrentMediaTime() - before
+        commits += 1
+        if link == nil {
+            start = before
+            link = CADisplayLink(target: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        }
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        commits = 0
+        frames = 0
+        previous = 0
+        cost = 0
+    }
+
+    @objc private func tick() {
+        if previous != commits { frames += 1 }
+        previous = commits
+        let elapsed = CACurrentMediaTime() - start
+        guard elapsed >= 1 else { return }
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / 4)
+        let capacity = Int(count)
+        let result = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: capacity) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        let rss = result == KERN_SUCCESS ? String(info.resident_size / 1024) : "unknown"
+        NSLog("Plasma commits=%d updatedFPS=%.1f meanRenderMs=%.3f rssKiB=%@", commits, Double(frames) / elapsed, 1000 * cost / Double(commits), rss)
+        stop()
     }
 }
