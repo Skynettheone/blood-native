@@ -88,7 +88,11 @@ public final class MainActivity extends Activity {
             if (profile != null && root.hasWindowFocus()) profile.measure(render);
             else render.run();
         };
-        engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
+        engine.onCall = (token,name,method,args) -> {
+            // Register immediately. Queue all deliveries in order behind the launch URL.
+            if ("linking".equals(name) && "url".equals(method)) links = token;
+            handler.post(() -> call(token,name,method,args));
+        };
         engine.onCancel = token -> {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
@@ -185,6 +189,16 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri url = intent.getData();
+        if (url == null || !linkScheme().equals(url.getScheme())) return;
+        int token = links;
+        if (token != 0) handler.post(() -> {
+            if (links == token) engine.reply(token, true, 200, url.toString(), true);
+        });
+    }
+
     protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         pickers.onActivityResult(request,result,data);
@@ -237,8 +251,9 @@ public final class MainActivity extends Activity {
                     engine.reply(token,true,200,"[{\"uri\":\"android.resource://"+getPackageName()+"/raw/"+asset+"\"},false]");
                     return;
                 case "linking.url":
-                    links = token;
+                    if (links != token) return;
                     Uri url = getIntent().getData();
+                    getIntent().setData(null);
                     if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
                     return;
