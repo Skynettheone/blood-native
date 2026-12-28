@@ -1,6 +1,7 @@
 import LocalAuthentication
 import UIKit
 import AVFoundation
+import SQLite3
 
 final class Engine {
     var onCall: (Int, String, String, Any) -> Void = { _, _, _, _ in }
@@ -267,6 +268,24 @@ func checkDatabase() throws {
     batch([update, ["INSERT INTO child VALUES (-1)", []]], status: 409)
     precondition(execute("SELECT name FROM entries")["rows"] as? [[String]] == [["batch"]])
     precondition((execute("SELECT * FROM child")["rows"] as? [[Any]])?.isEmpty == true)
+    let oldEngine = Engine()
+    let oldSession = Modules(engine: oldEngine, root: root)
+    oldSession.installDatabase(file: path)
+    var connection: OpaquePointer?
+    precondition(sqlite3_open(path.path, &connection) == SQLITE_OK)
+    guard let lock = connection else { fatalError("Cannot open test database") }
+    defer { sqlite3_close(lock) }
+    precondition(sqlite3_exec(lock, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK)
+    oldEngine.onCall(1, "sqlite", "execute", ["UPDATE entries SET name = ?", ["saved"]])
+    oldSession.shutdown()
+    modules.installDatabase(file: path)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        precondition(sqlite3_exec(lock, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
+    }
+    let restored = execute("SELECT name FROM entries")["rows"] as? [[String]]
+    precondition(restored == [["saved"]], "Restart read stale SQLite data: \(String(describing: restored))")
+    precondition(oldEngine.responses.isEmpty)
+    print("Passed SQLite restart ordering and suppression of old callbacks")
     print("Passed atomic batch commit, read-after-write, validation, rollback and deferred constraint checks")
     print("Passed SQLite persistence, bound arguments, typed rows, invalid input and deletion")
 }

@@ -45,6 +45,18 @@ public final class EngineTests extends Instrumentation {
         if (!condition) throw new AssertionError(reason);
     }
 
+    private void released(Engine engine) {
+        for (String name : new String[]{"input", "output"}) {
+            try {
+                java.lang.reflect.Field field = Engine.class.getDeclaredField(name);
+                field.setAccessible(true);
+                require(field.get(engine) == null, "Stopped runtime retained " + name);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        }
+    }
+
     private void check(int failure) {
         reset(failure);
         int[] failures = {0};
@@ -65,6 +77,7 @@ public final class EngineTests extends Instrumentation {
         engine.update(root);
         if (failure == 1) {
             require(!engine.active(0) && stepCount() == 0, "Used a failed handle");
+            released(engine);
             engine.close();
             require(failures[0] == 1, "Missing startup failure");
             require(closeCount() == 0, "Closed an invalid handle");
@@ -84,7 +97,9 @@ public final class EngineTests extends Instrumentation {
             engine.reply(7, true, 200, "late");
             require(!engine.back() && stepCount() == 2 && commits[0] == 1, "Reentered after trap");
         }
+        if (failure != 15) released(engine);
         engine.close();
+        released(engine);
         engine.close();
         require(failures[0] == (failure == 4 || failure == 15 ? 0 : 1), "Unexpected failure callbacks");
         require(restCount() == (failure == 3 || failure == 14 || failure == 15 ? 1 : 0), "Unexpected output retry");

@@ -156,6 +156,7 @@ final class Engine {
 
     init() {
         guard !Self.requiresRelaunch else {
+            out.buffer = []
             stopped = true
             return
         }
@@ -186,6 +187,10 @@ final class Engine {
                 Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
             }
         }
+        out.buffer = []
+        out.names.removeAll()
+        nodes.removeAll()
+        listeners.removeAll()
         queue.removeAll()
         frameRequested = false
         frame?.invalidate()

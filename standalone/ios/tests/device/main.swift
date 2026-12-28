@@ -93,3 +93,64 @@ for key in ["gyroscope", "magnetometer", "motion"] {
     call("sensors", key, [], 503)
 }
 print("Passed injected location, local notification and simulator motion checks")
+
+func drainContinuations() {
+    var drained = false
+    DispatchQueue.main.async { drained = true }
+    let deadline = Date(timeIntervalSinceNow: 2)
+    while !drained && Date() < deadline {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+    }
+    precondition(drained)
+}
+
+func checkReminderRestart() {
+    var checks: [(UNAuthorizationStatus) -> Void] = []
+    var lists: [([String]) -> Void] = []
+    var old = notices
+    old.status = { checks.append($0) }
+    old.identifiers = { lists.append($0) }
+    let before = requests
+    let previous = Engine()
+    let session = Modules(engine: previous, root: view)
+    old.install(session)
+    previous.onCall(1, "notifications", "request", [])
+    previous.onCall(0, "notifications", "schedule", ["example", "Old", "", 60])
+    previous.onCall(2, "notifications", "cancelAll", [])
+    precondition(checks.count == 2 && lists.count == 1)
+    session.shutdown()
+    call("notifications", "schedule", args)
+    let id = item.identifier
+    checks[0](.notDetermined)
+    checks[1](.authorized)
+    drainContinuations()
+    precondition(requests == before, "Previous session prompted after shutdown")
+    precondition(pending[id]?.content.title == "Test", "Previous session overwrote a reminder")
+    lists[0]([id])
+    drainContinuations()
+    precondition(pending[id] != nil, "Previous session removed a reminder")
+    precondition(previous.replies.isEmpty)
+    let next = Engine()
+    let nextSession = Modules(engine: next, root: view)
+    old.install(nextSession)
+    next.onCall(3, "notifications", "schedule", ["example", "Cancelled", "", 60])
+    checks[2](.authorized)
+    next.onCancel(3)
+    drainContinuations()
+    precondition(pending[id]?.content.title == "Test" && next.replies.isEmpty)
+    var prompt: ((Error?) -> Void)?
+    old.request = { prompt = $0 }
+    old.install(nextSession)
+    next.onCall(4, "notifications", "request", [])
+    checks[3](.notDetermined)
+    drainContinuations()
+    guard let prompt else { fatalError("Expected a prompt") }
+    nextSession.shutdown()
+    prompt(nil)
+    drainContinuations()
+    precondition(checks.count == 4 && next.replies.isEmpty)
+    call("notifications", "cancelAll")
+    print("Passed reminder restart and cancellation checks")
+}
+
+checkReminderRestart()

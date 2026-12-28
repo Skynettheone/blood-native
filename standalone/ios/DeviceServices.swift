@@ -107,6 +107,23 @@ struct LocationAccess {
     }
 }
 
+private final class NoticeSession {}
+
+private final class NoticeCall {
+    weak var session: NoticeSession?
+
+    init(_ session: NoticeSession) { self.session = session }
+
+    func resume<T>(_ next: @escaping (T) -> Void) -> (T) -> Void {
+        { value in
+            DispatchQueue.main.async {
+                guard self.session != nil else { return }
+                next(value)
+            }
+        }
+    }
+}
+
 struct LocalNotices {
     var status: (@escaping (UNAuthorizationStatus) -> Void) -> Void = { done in
         UNUserNotificationCenter.current().getNotificationSettings { done($0.authorizationStatus) }
@@ -128,41 +145,49 @@ struct LocalNotices {
 
     func install(_ modules: Modules) {
         let prefix = "blood.native.local."
+        let session = NoticeSession()
+        func register(_ method: String, _ run: @escaping ([Any], @escaping Modules.Reply, NoticeCall) -> Void) {
+            modules.registerCancellable("notifications", method) { args, reply in
+                let call = NoticeCall(session)
+                run(args, reply, call)
+                return { call.session = nil }
+            }
+        }
         for method in ["permission", "request"] {
-            modules.register("notifications", method) { args, reply in
+            register(method) { args, reply, call in
                 guard args.isEmpty else { return reply(false, 400, "Expected no arguments") }
                 let answer: (UNAuthorizationStatus) -> Void = { state in
                     access(granted(state), undecided: state == .notDetermined, reply: reply)
                 }
-                status { state in
+                status(call.resume { state in
                     guard method == "request", state == .notDetermined else { return answer(state) }
-                    request { error in
+                    request(call.resume { error in
                         guard error == nil else { return reply(false, 503, "Notification service unavailable") }
-                        status(answer)
-                    }
-                }
+                        status(call.resume(answer))
+                    })
+                })
             }
         }
 
-        modules.register("notifications", "schedule") { args, reply in
+        register("schedule") { args, reply, call in
             guard args.count == 4, let id = args[0] as? String, (1...128).contains(id.utf8.count),
                   let title = args[1] as? String, let body = args[2] as? String,
                   let delay = args[3] as? NSNumber, CFGetTypeID(delay) != CFBooleanGetTypeID(),
                   (1...31_536_000).contains(delay.doubleValue), delay.doubleValue.rounded() == delay.doubleValue else {
                 return reply(false, 400, "Expected id, title, body and whole seconds")
             }
-            status { state in
+            status(call.resume { state in
                 guard granted(state) else { return reply(false, 403, "Notification permission required") }
                 let content = UNMutableNotificationContent()
                 content.title = title
                 content.body = body
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay.doubleValue, repeats: false)
-                add(UNNotificationRequest(identifier: prefix + id, content: content, trigger: trigger)) { error in
+                add(UNNotificationRequest(identifier: prefix + id, content: content, trigger: trigger), call.resume { error in
                     if error == nil { reply(true, 200, id) }
                     else { reply(false, 503, "Scheduling failed") }
-                }
-            }
+                })
+            })
         }
         modules.register("notifications", "cancel") { args, reply in
             guard args.count == 1, let id = args[0] as? String, (1...128).contains(id.utf8.count) else {
@@ -172,9 +197,9 @@ struct LocalNotices {
             reply(true, 200, "")
         }
         for method in ["list", "cancelAll"] {
-            modules.register("notifications", method) { args, reply in
+            register(method) { args, reply, call in
                 guard args.isEmpty else { return reply(false, 400, "Expected no arguments") }
-                identifiers { ids in
+                identifiers(call.resume { ids in
                     let own = ids.filter { $0.hasPrefix(prefix) }
                     if method == "list" {
                         sendJSON(own.map { String($0.dropFirst(prefix.count)) }.sorted(), reply)
@@ -182,7 +207,7 @@ struct LocalNotices {
                         if !own.isEmpty { remove(own) }
                         reply(true, 200, "")
                     }
-                }
+                })
             }
         }
     }

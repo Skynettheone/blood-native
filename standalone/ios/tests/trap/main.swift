@@ -32,6 +32,9 @@ func exercise(_ scenario: Int32) {
         engine.setFramesActive(true)
         engine.requestFrame()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        let decoder = Mirror(reflecting: engine).descendant("out")!
+        let buffer = Mirror(reflecting: decoder).descendant("buffer") as! [UInt32]
+        precondition(buffer.capacity == 0, "Stopped runtime retained its output buffer")
         precondition(engine.roots.first === first)
         precondition(commits == (scenario == 1 ? 0 : 1))
         precondition(stops == 1 && !engine.framesRunning)
