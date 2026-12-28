@@ -40,6 +40,18 @@ test('reduces a stale reply and reruns the same test against corrected code', t 
   assert.equal(replay(folder, { ...trace, steps: [] }).status, 'invalid')
 })
 
+test('replay runs with the Blood the app names', { skip: process.platform === 'win32' }, t => {
+  const folder = mkdtempSync(join(tmpdir(), 'bn-names-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  cpSync(join(root, 'src'), join(folder, 'src'), { recursive: true })
+  writeFileSync(join(folder, 'package.json'), '{"blood-native":{"blood":"1.2.3"}}')
+  const blood = join(folder, 'compiler')
+  writeFileSync(blood, '#!/bin/sh\necho "$BLOOD_TOOLCHAIN $BLOOD_TOOLCHAIN_AUTO" >&2\n', { mode: 0o755 })
+  const { BLOOD_TOOLCHAIN, BLOOD_TOOLCHAIN_AUTO, ...shell } = process.env
+  const result = spawnSync(process.execPath, [cli, 'replay', file, '--project', folder], { env: { ...shell, BLOOD: blood }, encoding: 'utf8' })
+  assert.match(result.stderr, /generated test\. 1\.2\.3 1/)
+})
+
 test('stdio MCP inspects and replays only the configured trace', () => {
   const input = [
     ['initialize', { protocolVersion: '2025-06-18' }], ['tools/list'],

@@ -53,7 +53,8 @@ export function examine(say, app = process.cwd()) {
     const version = bloodVersion(blood.value)
     good('Blood', `${version}, ${blood.value}`)
     if (!version.startsWith(`blood ${TESTED_BLOOD} `)) {
-      note('Blood version', `tested with ${TESTED_BLOOD}, an app switches to it and downloads it if needed`)
+      const how = process.platform === 'win32' ? 'install it too, because it is not downloaded on Windows' : 'an app switches to it and downloads it if needed'
+      note('Blood version', `tested with ${TESTED_BLOOD}, ${how}`)
     }
   }
   const wasm = attempt(findWasmTools)

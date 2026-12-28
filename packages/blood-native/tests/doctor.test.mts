@@ -154,6 +154,27 @@ test('doctor reports a JDK and does not fail without one', () => {
   assert.ok(clean(found.join('\n')).split('\n').some((line) => /^ok\s+JDK\s+/.test(line) && line.includes(`openjdk 21.0.1 2025-10-21, ${home}`)))
 })
 
+test('doctor promises a download of the tested Blood only where there is one', () => {
+  const root = folder()
+  const tools = fakeTools(root)
+  script(tools.BLOOD, 'console.log("blood 1.2.3 test")')
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const restore = setEnv({ ...tools, JAVA_HOME: undefined, PATH: '' })
+  const note = (value: string) => {
+    Object.defineProperty(process, 'platform', { ...platform, value })
+    const lines: string[] = []
+    examine((line: string) => void lines.push(clean(line)))
+    return lines.find((line) => /^note\s+Blood version/.test(line)) ?? ''
+  }
+  try {
+    assert.match(note('linux'), /downloads it if needed$/)
+    assert.match(note('win32'), /not downloaded on Windows$/)
+  } finally {
+    Object.defineProperty(process, 'platform', platform)
+    restore()
+  }
+})
+
 test('jdkVersion skips diagnostic lines before the version', () => {
   const root = folder()
   const path = join(root, 'bin')

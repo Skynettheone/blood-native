@@ -60,7 +60,7 @@ priv fn branch(seed: u64, mut v: native.View<Msg>, depth: u64) {
     for n in 0..8 {
         if d.roll(2) == 0 { continue }
         let key = "${(from + n * step) % 8}"
-        let kind = d.roll(9)
+        let kind = d.roll(10)
         let deep = depth < 4
         if kind == 0 || (kind < 4 && !deep) {
             v.text(key, "text ${d.roll(4)}", native.Style { font_size: (12 + d.roll(3)).to_f32(), color: native.rgb(d.roll(2).to_u32()), weight: if d.roll(2) == 0 { .Bold } else { .Regular } })
@@ -91,6 +91,17 @@ priv fn branch(seed: u64, mut v: native.View<Msg>, depth: u64) {
             v.image(key, "https://example.com/${d.roll(3)}.png", if d.roll(2) == 0 { .Cover } else { .Contain }, native.Style { width: 20.0, height: 20.0 })
         } else if kind == 7 {
             v.switch(key, d.roll(2) == 0, native.rgb(0x112233)) { on => .Nothing }
+        } else if kind == 8 {
+            let inside = d.fork()
+            let from = d.roll(3)
+            v.list(key, d.roll(14), 90.0, d.style()) { v, i =>
+                let row = Dice { at: (from + i) % 5 * 7919 + 1 }
+                v.row("row", native.Style { background: if i % 2 == 0 { native.WHITE } else { native.BLACK } }) { v =>
+                    v.image("photo", "https://example.com/${row.roll(3)}.png", .Cover, native.Style { width: 20.0, height: 20.0 })
+                    v.text("name", "name ${row.roll(4)}", native.Style {})
+                    if row.roll(2) == 0 { deeper(inside % 3 + row.roll(2), mut v, depth + 1) }
+                }
+            }
         } else {
             v.space(key, d.style())
         }

@@ -206,6 +206,18 @@ v.row("news", native.Style { padding: 16.0 }) { v =>
 }
 ```
 
+`v.selected` says if a tab is chosen, and `v.disabled` if a button can't be pressed right now. They only tell the screen reader. So leave `v.on_press` out while a button is off, and give the button a label, so that a screen reader still stops at it:
+
+```blood
+v.row("send", native.Style { opacity: if s.news { 1.0 } else { 0.4 } }) { v =>
+    if s.news { v.on_press(.Save) }
+    v.role(.Button)
+    v.label("Send")
+    v.disabled(!s.news)
+    v.text("title", "Send", native.Style {})
+}
+```
+
 `press_area` lets a press start that many points outside of the view, on every side. The view looks the same and nothing around it moves, which suits a small cross. Here a view of 20 points reacts like one of 44:
 
 ```blood
@@ -244,6 +256,19 @@ v.row("volume", native.Style { height: 8.0, radius: 4.0, background: CARD }) { v
 ```
 
 Without that role a browser reads no value, and Android only gets the `text`, which is optional. The numbers are whole, and the range is 0 to 100 unless you set `min` and `max`. A phone accepts signed 32-bit values. Larger bounds shift to start at zero, and wider ranges scale proportionally. The browser keeps the original bounds when both fit within JavaScript’s safe integer range. For a download, set `text` to the exact byte count if it matters.
+
+`v.action` offers more things to do with a view, such as what a long press does. VoiceOver and TalkBack list the labels, and the chosen one sends its message:
+
+```blood
+v.row("article", native.Style { padding: 16.0 }) { v =>
+    v.on_press(.Open(7))
+    v.on_long_press(.Share(7))
+    v.action("share", "Share", .Share(7))
+    v.text("title", "A row with a long press", native.Style { font_size: 17.0 })
+}
+```
+
+Give every action of a view its own key and its own label. On Android the keys `activate`, `longpress`, `increment`, `decrement`, `expand` and `collapse` replace what the phone does itself. As with a label, put the action on a view without buttons, fields or other actions inside. The browser preview doesn't offer actions. In a test, `t.act("article", "share")` chooses one.
 
 ## Drags
 
@@ -378,7 +403,7 @@ v.refresh("pull", s.busy, BLOOD, .Refresh) { v =>
 }
 ```
 
-A row's path has its number in it: `pull/people/3/person`.
+A row's path has its number in it: `pull/people/3/person`. When a row goes away or a new one comes in, the rows below it still keep their native views and only move. [Lists and motion](LISTS_AND_MOTION.md) says how a row is recognized.
 
 Switching between `v.list` and `v.feed` or `v.feed_ahead` with the same key keeps the scroll offset and discards the old row measurements. A different row may be visible at that offset.
 
@@ -443,6 +468,18 @@ v.stack("nav") { v =>
 ```
 
 `on_back` is sent for the back button, the swipe, Android's back gesture and a sheet that is pulled down. Your `on` then changes the state so the screen is not drawn any more. `presentation` is `.Push`, `.Modal`, `.Sheet` or `.FullScreen`. A sheet can hide the short line at its top with `grabber: false`; it can still be pulled down.
+
+A sheet dims the page behind it and takes every touch. With `nonmodal: true` the page stays bright and in reach, so a map can move while the sheet shows a place. With `half: true` that counts for the lower half only: pulled up, the sheet dims and blocks the page like any other. A tap on the page doesn't close a nonmodal sheet, so leave a way out besides the swipe.
+
+```blood
+v.stack("map") { v =>
+    v.screen("streets", native.Screen { header: false }) { v => v.button("save", "Save", .Save, BUTTON) }
+    v.screen("place", native.Screen { presentation: .Sheet, half: true, nonmodal: true }) { v =>
+        v.on_back(.Close)
+        v.text("name", "Harbor", native.Style {})
+    }
+}
+```
 
 `left` puts a button on the left of the bar, and `v.on_left` is its message, like `right` and `v.on_right`. `title_color` is the color of the title. `back` is the text next to the back arrow on iOS, which has none without it. `background` is the color of the page. `header: false` leaves the bar out.
 
@@ -800,7 +837,7 @@ test "adding a person" {
 
 | Call | What it does |
 | --- | --- |
-| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it and `press_problem` names the blocker |
+| `tap`, `press`, `release` | Touch the view at a path; a sheet blocks or cancels touches behind it, unless it is `nonmodal`, and `press_problem` names the blocker |
 | `hold` | Press the view at a path long enough for a long press, and lift |
 | `press_with`, `release_with` | The same with one of several fingers, by number |
 | `drag(path, x, y, ms)` | Move a finger over a view and lift it |

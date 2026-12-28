@@ -1,0 +1,81 @@
+namespace app
+
+test "the orb reaches each stop at its haptic peak" {
+    let index: f32 = 0.0
+    for ms in [LAUNCH_MS, TAP_MS, STRIKE_MS, LAND_MS] {
+        let ball = orbit(ms)
+        assert ball.x == index / 3.0
+        assert ball.y == 0.0
+        assert ball.scale > 1.31
+        assert orbit(ms + 1.0).scale < ball.scale
+        if ms > LAUNCH_MS { assert orbit(ms - 1.0).scale < ball.scale }
+        index = index + 1.0
+    }
+}
+
+test "the orb rests after landing and rewinds to the same apex" {
+    assert orbit(ORBIT_MS + 10.0).x == 1.0
+    assert orbit(ORBIT_MS).scale == 1.0
+    assert orbit((TAP_MS + STRIKE_MS) * 0.5).x == 0.5
+    assert orbit((TAP_MS + STRIKE_MS) * 0.5).y == -0.16
+    assert orbit(-1.0).x == 0.0
+}
+
+test "motion samples and cues are directional" {
+    assert keyframe(-5.0, 0.0, 10.0, 4.0, 0.0) == 4.0
+    assert keyframe(5.0, 0.0, 10.0, 4.0, 0.0) == 2.0
+    assert keyframe(10.0, 10.0, 10.0, 4.0, 0.0) == 0.0
+    assert crosses(5.0, 20.0, 12.0)
+    assert !crosses(20.0, 5.0, 12.0)
+    assert !crosses(12.0, 13.0, 12.0)
+}
+
+test "timeline can be interrupted on both platforms" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+        t.tap("lab/deck/actions/play")
+        assert t.app.state.playing
+        assert t.called("motion", "hit") == "[0]"
+        t.tap("lab/deck/actions/reverse")
+        assert !t.app.state.playing
+        assert t.app.state.ms == 0.0
+        t.drag("lab/stage", -260.0, 0.0, 450.0)
+        assert t.app.state.ms == 0.0
+    }
+}
+
+test "select and scrub without changing the sequence on wide screens" {
+    for width in [390.0f32, 800.0] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { width, height: 620.0, reduce_motion: true }, draw, on)
+        t.tap("lab/deck/forms/form2")
+        assert t.app.state.ms == STRIKE_MS
+        t.tap("lab/deck/actions/play")
+        assert t.app.state.origin == STRIKE_MS
+        t.drag("lab/stage", 50.0, 0.0, 300.0)
+        assert !t.app.state.playing
+        assert t.app.state.ms > STRIKE_MS
+        assert t.app.state.ms < ORBIT_MS
+    }
+}
+
+test "rotating the sculpture changes the camera without scrubbing" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env {}, draw, on)
+    t.drag("lab/stage", 0.0, 90.0, 400.0)
+    assert t.app.state.ms == 0.0
+    assert t.app.state.angle > 1.0
+    t.tap("lab/deck/actions/reverse")
+    assert t.app.state.angle == 0.0
+}
+
+test "the film keeps the chosen live shape" {
+    let t = native.Test.open_in<State, Msg>(State { ms: 2100.0 }, native.Env {}, draw, on)
+    if !HAS_FILM { assert t.has("lab/deck/head/count"); return }
+    t.tap("lab/deck/head/film")
+    t.reply("cinema",200,"[{},false]")
+    t.view_event("lab/movie","onFirstFrameRender","{}")
+    assert t.app.state.ready
+    t.tap("lab/show")
+    t.tap("lab/back")
+    assert t.app.state.ms == 2100.0
+    assert !t.app.state.cinema
+}

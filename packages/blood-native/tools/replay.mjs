@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { bloodFiles, openProject, syncProject } from './project.mjs'
-import { findBlood } from './toolchain.mjs'
+import { bloodEnvironment, findBlood } from './toolchain.mjs'
 
 function check(condition, message) {
   if (!condition) throw new Error(message)
@@ -153,7 +153,7 @@ export function replay(root, trace, minimize = false, search = undefined) {
       const test = regression(sample, name, starts, probe)
       writeFileSync(join(project.app, 'bn_replay_tests.blood'), test)
       const result = spawnSync(findBlood(), ['test', '--json', '-k', 'recorded mobile regression'], {
-        cwd: folder, timeout: 30000, encoding: 'utf8', maxBuffer: 4194304,
+        cwd: folder, env: bloodEnvironment(project.options.blood), timeout: 30000, encoding: 'utf8', maxBuffer: 4194304,
       })
       if (result.error) throw result.error
       const line = result.stdout.trim().split('\n').at(-1)

@@ -1,0 +1,103 @@
+namespace app
+
+const WIDE: f32 = 900.0
+const TALL: f32 = 1400.0
+const PIN: f32 = 44.0
+const PEEK: f32 = 0.25
+const GLIDE: f32 = 0.15
+const DAYS: [str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+struct Place { name: str, note: str, x: f32, y: f32, opens: u64 }
+
+const PLACES: [Place; 4] = [
+    Place { name: "Harbor", note: "By the ferry, ring twice", x: 250.0, y: 330.0, opens: 8 }
+    Place { name: "Old Town", note: "Second door after the bakery", x: 520.0, y: 470.0, opens: 9 }
+    Place { name: "Riverside", note: "Under the red bridge", x: 390.0, y: 700.0, opens: 7 }
+    Place { name: "North Gate", note: "Bring a coat, the hall is cold", x: 690.0, y: 260.0, opens: 10 }
+]
+
+@derive(Copy, Eq, std.Json)
+pub struct Map {
+    open: i64 = -1
+    x: f32 = -260.0
+    y: f32 = -200.0
+    from_x: f32 = 0.0
+    from_y: f32 = 0.0
+    hand_x: native.Hand = native.Hand {}
+    hand_y: native.Hand = native.Hand {}
+}
+
+pub fn Map.pan(mut m: Map, drag: native.Drag, width: f32, height: f32) {
+    if drag.phase is .Start {
+        m.from_x = m.x
+        m.from_y = m.y
+    }
+    m.look_at(m.from_x + drag.x, m.from_y + drag.y, width, height)
+    m.hand_x = native.Hand { at: m.x, ..drag.across(m.from_x) }
+    m.hand_y = native.Hand { at: m.y, ..drag.down(m.from_y) }
+    if drag.phase is .Lift { m.look_at(m.x + drag.speed_x * GLIDE, m.y + drag.speed_y * GLIDE, width, height) }
+}
+
+pub fn Map.show(mut m: Map, i: i64, width: f32, height: f32) {
+    m.open = i
+    m.hand_x = native.Hand {}
+    m.hand_y = native.Hand {}
+    if i >= 0 { m.look_at(width / 2.0 - PLACES[i.to_u64()].x, height * PEEK - PLACES[i.to_u64()].y, width, height) }
+}
+
+priv fn Map.look_at(mut m: Map, x: f32, y: f32, width: f32, height: f32) {
+    m.x = x.min(0.0).max((width - WIDE).min(0.0))
+    m.y = y.min(0.0).max((height - TALL).min(0.0))
+}
+
+pub fn places(s: State, mut v: native.View<Msg>, look: Look) {
+    let width = v.env.width
+    let height = v.env.height
+    let x = v.spring_held("x", s.map.hand_x, s.map.x, native.SMOOTH)
+    let y = v.spring_held("y", s.map.hand_y, s.map.y, native.SMOOTH)
+    v.col("page", native.Style { flex: 1.0, overflow: .Hidden, background: look.paper }) { v =>
+        v.col("map", native.Style { position: .Absolute, left: 0.0, top: 0.0, width: WIDE, height: TALL, move_x: x, move_y: y }) { v =>
+            v.on_drag { drag => .Pan(drag, width, height) }
+            streets(mut v, look)
+            for i in 0..PLACES.len() { pin(i, s.map.open == i.to_i64(), mut v, look) }
+        }
+        if s.map.open < 0 {
+            v.text("note", "Drag the map. Tap a drop.", native.Style { position: .Absolute, left: 24.0, right: 24.0, bottom: v.env.bottom + 20.0, font_size: 18.0, line_height: 25.0, color: look.soft, text_align: .Center })
+        }
+    }
+}
+
+priv fn streets(mut v: native.View<Msg>, look: Look) {
+    let street = native.Shape { fill: .None, stroke: .Solid(look.line), stroke_width: 10.0, stroke_cap: .Round, stroke_join: .Round }
+    v.svg("streets", native.Svg { width: WIDE, height: TALL, vb_width: WIDE, vb_height: TALL }, native.Style { position: .Absolute, left: 0.0, top: 0.0 }) { v =>
+        v.path("river", "M-20 820C180 760 260 860 430 800S700 640 920 720", native.Shape { stroke: .Solid(look.deep.fade(0.6)), stroke_width: 70.0, ..street })
+        v.path("ring", "M250 330L520 200L690 260L760 520L640 900L390 980L160 760Z", street)
+        v.path("cross", "M0 470H900M390 0V1400M640 900L520 200M0 160L250 330L390 700L160 1040M900 1000L390 700", native.Shape { stroke_width: 5.0, ..street })
+    }
+}
+
+priv fn pin(i: u64, open: bool, mut v: native.View<Msg>, look: Look) {
+    let width = v.env.width
+    let height = v.env.height
+    let scale = v.spring("scale$i", if open { 1.5 } else { 1.0 }, native.BOUNCY)
+    v.col("pin$i", native.Style { position: .Absolute, left: PLACES[i].x - PIN / 2.0, top: PLACES[i].y - PIN, width: PIN, height: PIN, align: .Center, justify: .Center }) { v =>
+        v.on_press(.Place(i.to_i64(), width, height))
+        v.label(PLACES[i].name)
+        v.selected(open)
+        v.space("drop", native.Style { width: 26.0, height: 26.0, radius: 13.0, radius_top_left: 2.0, rotate: 45.0, scale, background: if open { look.blood } else { look.ink } })
+    }
+}
+
+pub fn place(i: u64, mut v: native.View<Msg>, look: Look) {
+    let bottom = v.env.bottom + 12.0
+    v.scroll("page", native.Style { flex: 1.0, padding_x: 24.0, padding_top: 32.0, padding_bottom: bottom }) { v =>
+        v.text("name", PLACES[i].name, native.Style { font: look.anton, font_size: 46.0, line_height: 60.0, color: look.ink })
+        v.text("note", PLACES[i].note, native.Style { font_size: 18.0, line_height: 25.0, color: look.soft, margin_bottom: 18.0 })
+        for day in 0..DAYS.len() {
+            v.row(DAYS[day], native.Style { justify: .Between, height: 52.0 }) { v =>
+                v.text("day", DAYS[day], native.Style { font_size: 18.0, color: look.ink })
+                v.text("hours", if day == 6 { "Closed" } else { "${PLACES[i].opens}:00 to 18:00" }, native.Style { font_size: 18.0, color: look.soft, tabular: true })
+            }
+        }
+    }
+}

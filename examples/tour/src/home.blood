@@ -1,6 +1,6 @@
 namespace app
 
-const ORDER: [u64; 15] = [12, 11, 10, 0, 13, 2, 8, 4, 5, 1, 9, 3, 6, 7, 14]
+const ORDER: [u64; 16] = [12, 11, 10, 0, 13, 2, 15, 8, 4, 5, 1, 9, 3, 6, 7, 14]
 
 pub fn home(mut v: native.View<Msg>, look: Look) {
     let top = v.env.top + 12.0
@@ -15,7 +15,7 @@ pub fn home(mut v: native.View<Msg>, look: Look) {
         }
         for n in 0..ORDER.len() {
             let i = ORDER[n]
-            if n == 0 || n == 4 || n == 9 {
+            if n == 0 || n == 4 || n == 10 {
                 let section = if n == 0 { "Motion & gestures" } else if n == 4 { "Native controls" } else { "More demos" }
                 v.row("group$n", native.Style { height: 38.0, gap: 12.0, align: .Center }) { v =>
                     v.text("title", section, native.Style { font_size: 14.0, weight: .Semibold, color: look.blood })

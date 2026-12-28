@@ -1,0 +1,25 @@
+appId: host.exp.Exponent
+---
+- extendedWaitUntil:
+    visible: "Reset"
+    timeout: 35000
+- tapOn: "Reset"
+- tapOn: "Play sequence"
+- extendedWaitUntil:
+    visible: "3800 ms"
+    timeout: 10000
+- tapOn: "Bloom"
+- extendedWaitUntil:
+    visible: "2100 ms"
+    timeout: 6000
+- tapOn: "Resume"
+- extendedWaitUntil:
+    visible: "3800 ms"
+    timeout: 6000
+- tapOn: "Reset"
+- assertVisible: "0 ms"
+- swipe:
+    start: 12%, 40%
+    end: 43%, 40%
+    duration: 550
+- assertVisible: "Resume"

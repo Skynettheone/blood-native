@@ -1,0 +1,53 @@
+namespace bloodshot.native_motion
+
+priv const INK: ui.Color = ui.Color.srgb(12u8, 11u8, 13u8, 1.0)
+priv fn disc(mut stage: bloodshot.Stage, x: f32, y: f32, r: f32, ink: ui.Color) {
+    let rect = ui.Rect.new(x - r, y - r, 2.0 * r, 2.0 * r)
+    stage.light(ui.engine.quad(rect, ui.Rect.zero(), ui.engine.QUAD_RECT, 0u32, r, 0.0, ink, ui.Color.clear(), 0.0, 0.0, 0.0, 1.0))
+}
+
+@derive(Copy)
+pub struct PhaseFilm { pub span: f32 }
+
+impl bloodshot.Painter for PhaseFilm {
+    fn draw(r: PhaseFilm, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let ms = (sample.t_ns.to_f64() / 1000000.0).to_f32()
+        let root = v.style(ui.Style { bg: .Some(INK) })
+        v.stack("root", ui.Box { style: root, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.apple_dark())
+            for i in 0..40 {
+                for j in 0..10 {
+                    let p = sculpture(ms, i.to_i64(), j.to_i64())
+                    let alpha = (0.68 + p.z * 0.55).clamp(0.10, 1.0)
+                    let ink = if j < 2 { ui.Color.srgb(255u8, 247u8, 231u8, alpha) } else if j < 4 { ui.Color.srgb(255u8, 151u8, 81u8, alpha) } else { ui.Color.srgb(255u8, 80u8, 50u8, alpha) }
+                    disc(mut stage, 480.0 + p.x * r.span * 0.49, 270.0 + p.y * r.span * 0.49, r.span * (0.011 + 0.006 * p.z), ink)
+                }
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let seq = bloodshot.Seq.new()
+        seq.seek(bloodshot.ms(LAUNCH_MS.to_f64().to_u64()))
+        let _ = seq.beat("Launch")
+        seq.seek(bloodshot.ms(TAP_MS.to_f64().to_u64()))
+        let _ = seq.beat("Tap")
+        seq.seek(bloodshot.ms(STRIKE_MS.to_f64().to_u64()))
+        let _ = seq.beat("Strike")
+        seq.seek(bloodshot.ms(LAND_MS.to_f64().to_u64()))
+        let _ = seq.beat("Land")
+        let duration = bloodshot.ms(ORBIT_MS.to_f64().to_u64())
+        seq.seek(duration)
+        try {
+            bloodshot.run_cli(bloodshot.Scene<PhaseFilm> {
+                title: "Phase", duration_ns: duration, tl: seq.compile_timeline()?
+                spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(4u8), ..bloodshot.CanvasSpec.hd1080p60() }
+                rig: PhaseFilm { span: 520.0 }, auto_glide: true, audio: []
+            })
+        } catch {
+            e => { std.sys.Stdio.eprintln(e.detail); 1u8 }
+        }
+    }
+}

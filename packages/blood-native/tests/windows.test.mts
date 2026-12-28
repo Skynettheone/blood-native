@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { androidTools, findBlood, findJdk, findNdk, findWasmTools, wasmEnvironment } from '../tools/toolchain.mjs'
+import { androidTools, bloodEnvironment, findBlood, findJdk, findNdk, findWasmTools, wasmEnvironment } from '../tools/toolchain.mjs'
 
 function windows(t: TestContext, env: Record<string, string | undefined>) {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -46,6 +46,11 @@ test('Windows finds blood.exe in the home folder', (t) => {
   assert.equal(findBlood(), second)
   const first = file(join(home, '.blood/bin/blood.exe'))
   assert.equal(findBlood(), first)
+})
+
+test('Windows does not let Blood try a download, which only works elsewhere', (t) => {
+  windows(t, { BLOOD_TOOLCHAIN_AUTO: undefined })
+  assert.equal(bloodEnvironment('1.2.3').BLOOD_TOOLCHAIN_AUTO, '0')
 })
 
 function answers(t: TestContext, root: string, stdout: string) {
@@ -110,7 +115,7 @@ test('Windows links the Android library with clang.exe for Android 28', async (t
   }) as unknown as typeof execFile
   syncBuiltinESMExports()
   const { buildLibrary } = await import('../tools/compile.mjs')
-  await buildLibrary({ root: home }, 'android-arm64', home)
+  await buildLibrary({ root: home, options: { blood: '1.2.3' } }, 'android-arm64', home)
   const link = calls.at(-1)!
   assert.equal(link.command, clang)
   assert.ok(link.args.includes('--target=aarch64-linux-android28'))
