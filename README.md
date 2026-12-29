@@ -121,6 +121,17 @@ Clone this repository and install Blood 0.0.25. Boot one arm64 iPhone simulator 
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Switchblade on mobile and desktop
+
+**On your phone**, try the [Switchblade Plasma example](examples/switchblade). Type `bnd` to find Blood Native docs, or enter `15% of 240` and tap **Copy result**. It uses the search matcher and calculator from [Anomaly’s Switchblade](https://github.com/anomalyco/switchblade) with native iOS and Android controls. The example supports HTTPS command packs and runs without Expo or JavaScript.
+
+```sh
+standalone/plasma run ios examples/switchblade
+standalone/plasma run android examples/switchblade emulator-5580
+```
+
+**On your Mac**, install the [Blood Native command pack](integrations/switchblade) in Switchblade. Search for **Blood Native** to launch your app, record taps or run tests. Try **Find UI bugs** on the [Inbox example](packages/blood-native/tests/verify-navigation) to see how two taps turn into a failing regression test.
+
 ### Tour Lab
 
 Tap **Explore demos** and scroll to **Lab**. Start with **Repro**. Add an item, tap **Coupon** twice, then tap **Remove**. The cart is empty, but the total is −5. **Minimize failure** drops the extra tap. **Try fix** replays the three remaining taps and shows a total of 0. **Share test** exports a failing Blood test for the original cart.
@@ -197,6 +208,8 @@ On an iOS simulator or Android emulator, [record a Plasma app](standalone/README
 Call [`v.record_interactions()`](docs/RECORDER.md) in your development build to capture supported actions. Try the [tap meter](examples/automatic) to copy a trace. The recorder skips typed text and arbitrary drag coordinates.
 
 In a test, rewind the trace and call [`t.travel`](docs/DEVTOOLS.md#inspect-a-recorded-interaction-in-blood) to inspect the app state at that step. Use [`v.recorded.test_source`](docs/DEVTOOLS.md#export-a-test-from-the-app) with the expected result to generate a regression test for CI.
+
+[Find a bug with `blood-native verify`](docs/VERIFY.md). Describe what should stay true on screen. The command tries taps and waits, then saves a failing Blood test for the shortest path it finds.
 
 [Run the replay playground](docs/REPLAY.md) to reproduce a stale reply, step back through the interaction and turn seven taps into a five-step failing Blood test. You can also inspect a saved trace from an MCP client.
 
