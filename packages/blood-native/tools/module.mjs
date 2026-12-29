@@ -118,7 +118,7 @@ export function printModule(args) {
 
   const windows = process.platform === 'win32'
   const quote = (path) => "'" + path.replaceAll("'", windows ? "''" : "'\\''") + "'"
-  const into = windows ? '| Out-File -Encoding ascii' : '>'
+  const into = windows ? '| Out-File -Encoding ascii -LiteralPath' : '>'
   const status = current ? 'stale.' : 'missing. Create any missing parent directories first.'
   throw new Error(`${output} is ${status} Regenerate with:\n  blood-native module -- ${quote(contract)} ${into} ${quote(output)}`)
 }

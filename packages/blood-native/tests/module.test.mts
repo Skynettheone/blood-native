@@ -9,7 +9,7 @@ import { repository } from '../tools/project.mjs'
 
 const sample = join(repository, 'docs/modules')
 const command = join(repository, 'packages/blood-native/bin/blood-native.mjs')
-const into = process.platform === 'win32' ? '\\| Out-File -Encoding ascii' : '>'
+const into = process.platform === 'win32' ? '\\| Out-File -Encoding ascii -LiteralPath' : '>'
 const binding = { method: 'getBatteryLevelAsync', as: 'battery_level', returns: 'f64' }
 
 test('rejects malformed contracts and conflicting generated names', () => {

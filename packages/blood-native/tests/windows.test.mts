@@ -127,6 +127,6 @@ test('Windows writes generated bindings as text that Blood reads', (t) => {
   const contract = join(folder(), "it's.json")
   writeFileSync(contract, JSON.stringify({ module: 'ExpoBattery', bindings: [{ method: 'read', as: 'read', returns: 'f64' }] }))
   windows(t, {})
-  const advice = `blood-native module -- '${contract.replace("'", "''")}' | Out-File -Encoding ascii 'battery.blood'`
-  assert.throws(() => printModule([contract, '--check', 'battery.blood']), (error: Error) => error.message.endsWith(advice))
+  const advice = `blood-native module -- '${contract.replace("'", "''")}' | Out-File -Encoding ascii -LiteralPath 'battery[1].blood'`
+  assert.throws(() => printModule([contract, '--check', 'battery[1].blood']), (error: Error) => error.message.endsWith(advice))
 })
