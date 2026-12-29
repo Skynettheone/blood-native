@@ -5,6 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { printModule } from '../tools/module.mjs'
 import { androidTools, bloodEnvironment, findBlood, findJdk, findNdk, findWasmTools, wasmEnvironment } from '../tools/toolchain.mjs'
 
 function windows(t: TestContext, env: Record<string, string | undefined>) {
@@ -120,4 +121,12 @@ test('Windows links the Android library with clang.exe for Android 28', async (t
   assert.equal(link.command, clang)
   assert.ok(link.args.includes('--target=aarch64-linux-android28'))
   assert.equal(link.args.at(-1), join(home, 'libbloodnative.so'))
+})
+
+test('Windows writes generated bindings as text that Blood reads', (t) => {
+  const contract = join(folder(), "it's.json")
+  writeFileSync(contract, JSON.stringify({ module: 'ExpoBattery', bindings: [{ method: 'read', as: 'read', returns: 'f64' }] }))
+  windows(t, {})
+  const advice = `blood-native module -- '${contract.replace("'", "''")}' | Out-File -Encoding ascii 'battery.blood'`
+  assert.throws(() => printModule([contract, '--check', 'battery.blood']), (error: Error) => error.message.endsWith(advice))
 })
